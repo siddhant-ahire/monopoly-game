@@ -1,0 +1,175 @@
+.bank-summary,
+.bank-preview,
+.bank-target {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #edf5ff;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.bank-summary {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.bank-summary span:last-child {
+  color: #b43c28;
+}
+.bank-question {
+  margin: 12px 0 17px;
+  font-size: 18px;
+}
+.bank-question small,
+.bank-warning small {
+  margin-top: 4px;
+}
+#prompt:has(.bank-summary) .bank-summary {
+  padding: 8px;
+  font-size: 14px;
+}
+#prompt:has(.bank-summary) .bank-question {
+  margin-bottom: 8px;
+}
+dialog.bank {
+  width: min(550px, 95vw);
+  max-height: 92dvh;
+  padding: 22px;
+}
+.bank h2 svg {
+  width: 36px;
+  height: 36px;
+  color: #136acc;
+}
+.bank-target {
+  font-size: 21px;
+}
+.bank-target strong {
+  font-size: 22px;
+}
+.bank p {
+  font-size: 17px;
+  margin: 12px 0;
+}
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 34dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+}
+.bank-grid label {
+  display: block;
+  cursor: pointer;
+  position: relative;
+  margin: 0;
+  border: 2px solid #dce7f5;
+  border-top: 6px solid var(--band);
+  border-radius: 14px;
+  padding: 10px;
+  background: #fff;
+}
+.bank-grid label:has(:checked) {
+  background: #ebf5ff;
+  border-color: #1367dd;
+}
+.bank-grid label > span {
+  display: block;
+  padding-right: 23px;
+  margin-bottom: 7px;
+}
+.bank-grid input {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  margin: 0;
+  accent-color: #1768db;
+  width: 19px;
+  height: 19px;
+}
+.bank-grid strong {
+  display: block;
+  color: #087653;
+  margin: 5px 0 0;
+}
+.bank-preview {
+  margin-top: 12px;
+}
+.bank-preview span + span {
+  text-align: right;
+}
+.bank-warning {
+  margin: 9px 0 14px;
+  font-size: 15px;
+}
+.bank footer button:disabled {
+  cursor: default;
+  filter: grayscale(0.7);
+  opacity: 0.6;
+}
+@media (max-width: 480px) {
+  dialog.bank {
+    padding: 14px;
+  }
+  .bank-grid label {
+    padding: 8px;
+    font-size: 16px;
+  }
+  .bank-grid {
+    gap: 7px;
+  }
+  .bank-preview {
+    font-size: 15px;
+    padding: 8px;
+  }
+  .bank p small {
+    font-size: 13px;
+  }
+}
+#loan-bank {
+  margin-left: auto;
+  color: #174f99;
+  border: 1px solid #b4d6fe;
+  border-radius: 11px;
+  background: #e8f3ff;
+  padding: 6px 12px;
+  font: 800 16px/1.1 Mukta;
+}
+#loan-bank small {
+  color: inherit;
+  font-size: 11px;
+}
+#loan-bank + b {
+  margin-left: 0;
+}
+.loans .bank-grid small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.loans .bank-preview {
+  flex-wrap: wrap;
+}
+.loans .bank-preview > span:last-child {
+  color: #a33a1f;
+}
+:is(dialog, #prompt):has(.bank-summary) footer:has(button:nth-child(3)) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+:is(dialog, #prompt):has(.bank-summary) footer button:nth-child(3) {
+  grid-column: 1/-1;
+  background: none;
+  box-shadow: none;
+  padding: 5px;
+}
+@media (max-width: 370px) {
+  #loan-bank {
+    padding: 5px 7px;
+  }
+  #players h3 {
+    gap: 6px;
+  }
+}

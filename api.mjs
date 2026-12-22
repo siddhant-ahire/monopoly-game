@@ -1,0 +1,314 @@
+import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { promisify } from "node:util";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fresh, move, removeSeat } from "./match.mjs";
+const hash = promisify(scrypt),
+  id = () => randomBytes(24).toString("hex");
+const directory = resolve(process.env.GAME_DATA || ".private");
+const sessions = new Map(),
+  rooms = new Map(),
+  rates = new Map();
+const member = (u) => [...rooms.values()].find((r) => r.users.includes(u));
+const send = (stream, data) =>
+  stream?.write("data: " + JSON.stringify(data) + "\n\n");
+const broadcast = (r) =>
+  r.streams.forEach((stream, i) =>
+    send(stream?.res, {
+      type: "state",
+      game: r.game,
+      users: r.users,
+      capacity: r.capacity,
+      online: r.streams.map(Boolean),
+      seat: i,
+      code: r.code,
+      epoch: r.epoch,
+    }),
+  );
+function disconnect(r, i) {
+  const stream = r.streams[i];
+  if (!stream) return;
+  r.streams[i] = null;
+  stream.res.end();
+  r.epoch++;
+  r.last = Date.now();
+  broadcast(r);
+}
+function remove(r) {
+  rooms.delete(r.code);
+  for (const conn of r.streams) {
+    send(conn?.res, { type: "ended" });
+    conn?.res.end();
+  }
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, v] of sessions) if (v.exp < now) sessions.delete(key);
+  for (const [key, v] of rates) if (v.until < now) rates.delete(key);
+  for (const r of rooms.values()) {
+    r.streams.forEach((conn, i) => {
+      if (!conn) return;
+      if (!sessions.has(conn.token)) disconnect(r, i);
+      else conn.res.write(": ping\n\n");
+    });
+    if (!r.streams.some(Boolean) && now - r.last > 86400000) remove(r);
+  }
+}, 15000).unref();
+export async function api(req, res, next) {
+  if (!req.url.startsWith("/api/")) return next();
+  const path = req.url.slice(5);
+  const reply = (data = {}, code = 200) => {
+    res.writeHead(code, {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    });
+    res.end(JSON.stringify(data));
+  };
+  const error = (message, status = 400) => reply({ error: message }, status);
+  try {
+    const token = req.headers.cookie?.match(/(?:^|; *)mt=([a-f0-9]+)/)?.[1];
+    const session = sessions.get(token);
+    const user = session?.exp > Date.now() ? session.user : null;
+    const room = user && member(user);
+    if (path === "events" && req.method === "GET") {
+      if (!room || req.headers["sec-fetch-site"] === "cross-site")
+        return error("Sign in again", 401);
+      const i = room.users.indexOf(user);
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      });
+      if (room.streams[i]) {
+        send(room.streams[i].res, { type: "replaced" });
+        disconnect(room, i);
+      }
+      room.streams[i] = { res, token };
+      room.epoch++;
+      broadcast(room);
+      res.on("close", () => {
+        const seat = room.users.indexOf(user);
+        if (room.streams[seat]?.res === res) disconnect(room, seat);
+      });
+      return;
+    }
+    if (
+      req.method !== "POST" ||
+      req.headers["content-type"] !== "application/json" ||
+      !req.headers.origin ||
+      new URL(req.headers.origin).host !== req.headers.host
+    )
+      return error("Invalid origin", 403);
+    let data = "";
+    req.setEncoding("utf8");
+    for await (const chunk of req) {
+      data += chunk;
+      if (data.length > 48000) return error("Message too large");
+    }
+    const b = JSON.parse(data);
+    const secure =
+      req.socket.encrypted || process.env.SECURE_COOKIE === "1"
+        ? "; Secure"
+        : "";
+    const cookie = (key, age) =>
+      res.setHeader(
+        "Set-Cookie",
+        "mt=" +
+          key +
+          "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" +
+          age +
+          secure,
+      );
+    if (path === "session")
+      return reply({
+        user,
+        room: room?.code,
+        ice: user ? JSON.parse(process.env.ICE_SERVERS || "[]") : [],
+      });
+    if (["register", "login"].includes(path)) {
+      const ip = req.socket.remoteAddress,
+        now = Date.now();
+      let limit = rates.get(ip);
+      if (!limit || limit.until < now) {
+        limit = { until: now + 60000, count: 0 };
+        rates.set(ip, limit);
+      }
+      if (++limit.count > 25) return error("Try again in a minute", 429);
+      const name =
+        typeof b.name === "string" ? b.name.trim().normalize("NFC") : "";
+      if (
+        !/^[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]{1,15}$/u.test(name) ||
+        typeof b.password !== "string" ||
+        b.password.length < 8 ||
+        b.password.length > 128
+      )
+        return error(
+          "Use 2–16 letters or digits and a password of 8–128 characters",
+        );
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      const file = resolve(
+        directory,
+        createHash("sha256").update(name.toLowerCase()).digest("hex") + ".json",
+      );
+      const record = await readFile(file, "utf8")
+        .then(JSON.parse)
+        .catch(() => null);
+      const salt = record?.salt || id();
+      const digest = await hash(b.password, salt, 64, {
+        N: 32768,
+        maxmem: 64 * 1024 * 1024,
+      });
+      if (path === "register") {
+        try {
+          await writeFile(
+            file,
+            JSON.stringify({ name, salt, key: digest.toString("hex") }),
+            { flag: "wx", mode: 0o600 },
+          );
+        } catch (e) {
+          if (e.code === "EEXIST") return error("Username already taken");
+          throw e;
+        }
+      } else if (
+        !record ||
+        !timingSafeEqual(digest, Buffer.from(record.key, "hex"))
+      )
+        return error("Incorrect username or password", 401);
+      const key = id();
+      sessions.set(key, {
+        user: record?.name || name,
+        exp: Date.now() + 86400000,
+      });
+      cookie(key, 86400);
+      return reply();
+    }
+    if (!user) return error("Please sign in again", 401);
+    if (path === "logout") {
+      if (room && room.streams[room.users.indexOf(user)]?.token === token)
+        disconnect(room, room.users.indexOf(user));
+      sessions.delete(token);
+      cookie("", 0);
+      return reply();
+    }
+    const capacity = b.capacity ?? 2;
+    if (
+      (path === "create" || path === "resize") &&
+      ![2, 3, 4].includes(capacity)
+    )
+      return error("Choose 2, 3 or 4 players");
+    if (path === "create") {
+      if (room) return error("You already have a room. Reload to resume.");
+      let code;
+      do {
+        code = randomBytes(5).toString("hex").toUpperCase();
+      } while (rooms.has(code));
+      rooms.set(code, {
+        code,
+        capacity,
+        users: [user],
+        streams: [null],
+        game: fresh(1),
+        last: Date.now(),
+        epoch: 0,
+      });
+      return reply({ code });
+    }
+    if (path === "join") {
+      const code = String(b.code || "")
+        .normalize("NFKC")
+        .replace(/[\s-]/g, "")
+        .toUpperCase();
+      if (!/^[A-F0-9]{10}$/.test(code))
+        return error("१० अक्षरांचा कोड तपासा · Use 10 characters, A–F or 0–9");
+      if (room?.code === code) return reply({ code });
+      if (room)
+        return error("You are in another room. Reload to resume or leave it.");
+      const r = rooms.get(code);
+      if (!r)
+        return error(
+          "खोली सापडली नाही · Room not found. Check the host’s address and latest code.",
+          404,
+        );
+      if (r.game.over)
+        return error("This match has ended. Ask for a new room.", 409);
+      if (r.users.length >= r.capacity)
+        return error(
+          "खोली भरली आहे · Room full (" +
+            r.users.length +
+            "/" +
+            r.capacity +
+            "). " +
+            (r.capacity < 4
+              ? "Ask the host to add a seat."
+              : "All four seats are taken."),
+          409,
+        );
+      r.users.push(user);
+      r.streams.push(null);
+      r.game.players.push({ cash: 15000, pos: 0 });
+      r.game.humans = r.users.length;
+      r.last = Date.now();
+      broadcast(r);
+      return reply({ code });
+    }
+    if (!room || room.code !== b.code) return error("Room closed", 409);
+    const i = room.users.indexOf(user);
+    if (path === "leave") {
+      if (i === 0) {
+        remove(room);
+        return reply();
+      }
+      const conn = room.streams.splice(i, 1)[0];
+      room.users.splice(i, 1);
+      removeSeat(room.game, i, user);
+      room.epoch++;
+      broadcast(room);
+      send(conn?.res, { type: "ended" });
+      conn?.res.end();
+      return reply();
+    }
+    if (room.streams[i]?.token !== token)
+      return error("Reconnect to the room", 409);
+    if (path === "resize") {
+      if (i !== 0) return error("Only the host can change seats", 403);
+      if (room.game.over) return error("Match ended", 409);
+      if (capacity < room.users.length)
+        return error("Occupied seats cannot be removed", 409);
+      room.capacity = capacity;
+      broadcast(room);
+      return reply({ capacity });
+    }
+    if (path === "retry") {
+      room.epoch++;
+      broadcast(room);
+      return reply();
+    }
+    if (path === "signal") {
+      if (b.epoch === room.epoch && Number.isInteger(b.to) && b.to !== i)
+        send(room.streams[b.to]?.res, {
+          from: i,
+          type: "signal",
+          epoch: b.epoch,
+          payload: b.payload,
+        });
+      return reply();
+    }
+    if (path === "move") {
+      if (
+        (!room.game.rev && room.users.length < room.capacity) ||
+        room.streams.some(
+          (stream, index) => !stream && !room.game.players[index].out,
+        )
+      )
+        return error("Waiting for players", 409);
+      if (!move(room.game, room.users, i, b.action, b.rev, undefined, b.assets))
+        return error("Turn changed", 409);
+      broadcast(room);
+      return reply();
+    }
+    return error("Unknown request", 404);
+  } catch (e) {
+    if (!res.headersSent) error("Request failed", 500);
+    else res.end();
+  }
+}

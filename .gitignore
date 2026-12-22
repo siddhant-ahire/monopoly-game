@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+
+.private/
+.env*
+
+Mumbai-Tycoon-iPhone.cer
+test-results/

@@ -1,0 +1,178 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { once } from "node:events";
+import { join } from "node:path";
+
+test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "qa-rooms-"));
+  process.env.GAME_DATA = dir;
+  process.env.ICE_SERVERS = "[]";
+  const { api } = await import("../api.mjs");
+  const server = createServer(api).listen(0, "127.0.0.1");
+  const controller = new AbortController();
+  t.after(() => {
+    controller.abort();
+    server.closeAllConnections();
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await once(server, "listening");
+  const origin = "http://127.0.0.1:" + server.address().port;
+  function client(name) {
+    let cookie = "";
+    const credentials = { name, password: "test-only123" };
+    async function post(route, body = {}, status = 200) {
+      const r = await fetch(origin + "/api/" + route, {
+        method: "POST",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      const value = await r.json();
+      assert.equal(r.status, status, route + " " + JSON.stringify(value));
+      if (r.headers.has("set-cookie"))
+        cookie = r.headers.get("set-cookie").split(";")[0];
+      return value;
+    }
+    async function events() {
+      const r = await fetch(origin + "/api/events", {
+        headers: { cookie },
+        signal: controller.signal,
+      });
+      assert.equal(r.status, 200);
+      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      return async (type = "state", predicate = () => true) => {
+        for (;;) {
+          while (!buffer.includes("\n\n")) {
+            const chunk = await reader.read();
+            assert(!chunk.done, "unexpected disconnect");
+            buffer += chunk.value;
+          }
+          const end = buffer.indexOf("\n\n"),
+            line = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          if (!line.startsWith("data: ")) continue;
+          const msg = JSON.parse(line.slice(6));
+          if (msg.type === type && predicate(msg)) return msg;
+        }
+      };
+    }
+    return {
+      post,
+      events,
+      credentials,
+      register: () => post("register", credentials),
+    };
+  }
+  const [a, b, c, d] = ["सिद्धांत", "Guest02", "Guest03", "Guest04"].map(
+    client,
+  );
+  await t.test(
+    "Guest limits, Marathi name, duplicate, wrong password, logout and login",
+    async () => {
+      await a.post("create", {}, 401);
+      await a.post("register", { name: "A", password: "short" }, 400);
+      await a.register();
+      await b.post("register", a.credentials, 400);
+      await a.post("logout");
+      assert.equal((await a.post("session")).user, null);
+      await a.post("login", { ...a.credentials, password: "invalid123" }, 401);
+      await a.post("login", a.credentials);
+      assert.equal((await a.post("session")).user, "सिद्धांत");
+      await Promise.all([b.register(), c.register(), d.register()]);
+    },
+  );
+  let code, host, guest;
+  await t.test(
+    "Capacity, normalized code, duplicate join, full vs missing, host only resize",
+    async () => {
+      for (const capacity of [1, 5, "3"])
+        await a.post("create", { capacity }, 400);
+      ({ code } = await a.post("create", { capacity: 2 }));
+      assert.match(code, /^[0-9A-F]{10}$/);
+      host = await a.events();
+      await a.post("move", { code, rev: 0, action: "roll" }, 409);
+      await b.post("join", { code: "bad" }, 400);
+      await b.post(
+        "join",
+        { code: (code[0] === "0" ? "1" : "0") + code.slice(1) },
+        404,
+      );
+      await b.post("join", {
+        code: code.slice(0, 5).toLowerCase() + " - " + code.slice(5),
+      });
+      await b.post("join", { code });
+      await c.post("join", { code }, 409);
+      guest = await b.events();
+      assert.equal((await guest()).seat, 1);
+      await b.post("resize", { code, capacity: 3 }, 403);
+      await a.post("resize", { code, capacity: 3 });
+      await c.post("join", { code });
+      await a.post("resize", { code, capacity: 2 }, 409);
+      await a.post("move", { code, rev: 0, action: "roll" }, 409);
+    },
+  );
+  await t.test(
+    "Reconnect replaces old stream, retry changes call epoch and drops previous signals",
+    async () => {
+      const replacement = await b.events();
+      await guest("replaced");
+      guest = replacement;
+      const state = await guest();
+      assert.equal(state.users.length, 3);
+      await a.post("retry", { code });
+      const next = await guest();
+      assert(next.epoch > state.epoch);
+      for (const epoch of [state.epoch, next.epoch])
+        await a.post("signal", { code, to: 1, epoch, payload: { epoch } });
+      const signal = await guest("signal");
+      assert.equal(signal.from, 0);
+      assert.equal(signal.payload.epoch, next.epoch);
+    },
+  );
+  await t.test(
+    "Offline guest blocks movement, concurrent rolls commit exactly once",
+    async () => {
+      const third = await c.events();
+      await c.post("logout");
+      await host("state", (s) => s.users.length === 3 && s.online[2] === true);
+      await host("state", (s) => s.users.length === 3 && !s.online[2]);
+      const roll = { code, rev: 0, action: "roll" };
+      await a.post("move", roll, 409);
+      await c.post("login", c.credentials);
+      assert.equal((await c.post("session")).room, code);
+      await c.events();
+      await b.post("move", roll, 409);
+      const responses = await Promise.allSettled([
+        a.post("move", roll),
+        a.post("move", roll),
+      ]);
+      assert.equal(responses.filter((r) => r.status === "fulfilled").length, 1);
+      assert.equal(
+        responses.find((r) => r.status === "rejected").reason.actual,
+        409,
+      );
+      const [h, g] = await Promise.all(
+        [host, guest].map((stream) => stream("state", (s) => s.game.rev === 1)),
+      );
+      assert.deepEqual(g.game, h.game);
+      assert.equal(
+        h.game.logs.filter((l) => l[1].includes(" rolled ")).length,
+        1,
+      );
+    },
+  );
+  await t.test("Guest leaves, host closes, previous code retired", async () => {
+    await c.post("leave", { code });
+    const state = await guest("state", (s) => s.game.rev === 2);
+    assert.equal(state.users.length, 2);
+    await a.post("leave", { code });
+    await guest("ended");
+    assert.equal((await b.post("session")).room, undefined);
+    await d.post("join", { code }, 404);
+  });
+});

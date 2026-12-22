@@ -1,0 +1,367 @@
+#guide-button {
+  width: auto;
+  display: flex;
+  border-radius: 22px;
+  padding: 0 15px;
+  gap: 9px;
+  text-align: left;
+  font-size: 16px;
+}
+#guide-button small {
+  font-size: 11px;
+}
+@media (max-width: 620px) {
+  #guide-button {
+    width: 35px;
+    justify-content: center;
+    padding: 0;
+  }
+  #guide-button span {
+    display: none;
+  }
+}
+dialog:has(.guide),
+dialog:has(.deed-section) {
+  width: min(820px, 95vw);
+  padding: 24px;
+  max-height: 91dvh;
+  overscroll-behavior: contain;
+}
+dialog:has(.guide) h2,
+dialog:has(.deed-section) h2 {
+  font-size: 24px;
+  padding-right: 35px;
+  overflow-wrap: anywhere;
+}
+dialog:has(.guide) h2 svg {
+  width: 35px;
+  height: 35px;
+  color: #226eda;
+}
+.guide {
+  display: flex;
+  flex-direction: column;
+  height: min(68dvh, 630px);
+}
+.chapters {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  background: #e8f2fb;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+.chapters button {
+  flex: 1;
+  border-radius: 12px;
+  background: transparent;
+  line-height: 1.2;
+  padding: 8px 3px;
+  font-size: 17px;
+}
+.chapters [aria-pressed="true"] {
+  background: #1965cf;
+  color: white;
+  box-shadow: 0 2px 4px #16477622;
+}
+.chapters [aria-pressed="true"] small {
+  color: white;
+}
+.page {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 5px;
+  overscroll-behavior: contain;
+}
+.guide h4,
+.deed h4 {
+  font-size: 20px;
+  margin: 0 0 9px;
+}
+.guide h4 small,
+.deed h4 small {
+  font-size: 13px;
+  color: #466597;
+}
+.lessons section {
+  display: flex;
+  gap: 14px;
+  padding: 14px 4px;
+  border-bottom: 1px solid #d7e6f6;
+  line-height: 1.32;
+}
+.lessons section > svg {
+  flex: none;
+  color: #1b68c0;
+  width: 39px;
+  height: 39px;
+  padding: 9px;
+  background: #e5f2ff;
+  border-radius: 12px;
+}
+.lessons section > div > span {
+  font-size: 17px;
+  color: #264562;
+}
+.lessons section > div > span small {
+  font-size: 15px;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+.lookup {
+  margin: 0;
+  position: sticky;
+  top: 0;
+  background: white;
+  padding: 2px 0 6px;
+}
+.lookup input {
+  width: 100%;
+  font:
+    600 16px Outfit,
+    Mukta;
+  padding: 10px 14px;
+  border: 1px solid #c8dbef;
+  border-radius: 12px;
+  background: #f5faff;
+  color: inherit;
+}
+.page p {
+  font-size: 16px;
+  margin: 7px 0 15px;
+}
+.page p small {
+  font-size: 13px;
+}
+.rates,
+.deck-pages,
+.deeds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.rates section,
+.deck-pages section,
+.deed {
+  border-radius: 16px;
+  border: 1px solid #d2e1ef;
+  background: white;
+  overflow: hidden;
+  box-shadow: 0 3px 6px #274e7510;
+}
+.rates section,
+.deck-pages section {
+  padding: 14px;
+  border-top: 6px solid var(--district, #1b68c0);
+}
+.deck-pages {
+  margin: 16px 0;
+}
+.deck-pages section + section {
+  --district: #f7714e;
+}
+:is(.rates, .deck-pages, .deeds) section > div:not(.deed-art, .ladder) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  font-size: 15px;
+}
+:is(.rates, .deck-pages, .deeds) b {
+  font: 800 16px Outfit;
+  color: #163454;
+}
+.ladder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-radius: 10px;
+  background: #f1f7fd;
+  padding: 9px 0;
+  margin-top: 7px;
+  text-align: center;
+  font-size: 15px;
+}
+.ladder b {
+  display: block;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.deed-section {
+  margin-top: 20px;
+  border-top: 1px solid #d7e6f6;
+  padding-top: 15px;
+}
+.deed-section h3 {
+  font-size: 20px;
+}
+.deeds {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.deed-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--district) 27%, white),
+    #fff
+  );
+  border-top: 6px solid var(--district);
+}
+.deed-art > svg {
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.7;
+  color: color-mix(in srgb, var(--district) 68%, #0e2546);
+}
+.deed-art span {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  font: 800 12px Outfit;
+  padding: 4px 6px;
+  color: white;
+  background: color-mix(in srgb, var(--owner) 78%, #122544);
+  border-radius: 7px;
+}
+.deed-art span svg {
+  width: 11px;
+  height: 11px;
+  vertical-align: middle;
+  fill: white;
+}
+.deed h4 {
+  text-align: center;
+  padding: 2px 0 9px;
+  border-bottom: 1px dashed #c7dbea;
+  margin: 0 10px 5px;
+}
+.deed > div:not(.deed-art) {
+  margin: 0 12px;
+}
+.deed .deed-total {
+  border-top: 1px dashed #c7dbea;
+  margin-top: 5px;
+}
+.deed .deed-total b {
+  color: #1468cb;
+}
+@media (max-width: 620px) {
+  dialog:has(.guide),
+  dialog:has(.deed-section) {
+    padding: 16px 12px;
+  }
+  .deeds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .deed h4 {
+    font-size: 17px;
+  }
+  .deed-art > svg {
+    width: 29px;
+    height: 29px;
+  }
+  .deed-art span {
+    font-size: 10px;
+    padding: 3px 4px;
+  }
+  .deed > div:not(.deed-art) {
+    margin: 0 7px;
+  }
+  .deed small,
+  .chapters small {
+    font-size: 11px;
+  }
+  .deeds b {
+    font-size: 13px;
+  }
+  .chapters button {
+    font-size: 15px;
+  }
+  .rates,
+  .deck-pages {
+    grid-template-columns: 1fr;
+  }
+  .lessons section {
+    gap: 8px;
+  }
+  .lessons section > svg {
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+  }
+}
+.name-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  pointer-events: none;
+  max-width: 23cqw;
+  text-align: center;
+  font:
+    800 clamp(10px, 1.66cqw, 17px) / 1.32 Outfit,
+    Mukta,
+    sans-serif;
+  background: color-mix(in srgb, var(--player) 78%, #091e34);
+  color: white;
+  border: 1px solid white;
+  border-radius: 7px;
+  padding: 1px 6px;
+  box-shadow: 0 2px 4px #162e5540;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+@media (max-width: 600px) {
+  .name-tag {
+    padding: 0 3px;
+    border-radius: 5px;
+  }
+}
+.ladder b {
+  padding: 4px 0;
+  background: none;
+}
+.ladder span + span {
+  border-left: 1px solid #d5e4f3;
+}
+#nicknames input {
+  width: 52%;
+  padding: 8px;
+  border: 1px solid #c8ddee;
+  border-radius: 10px;
+  font:
+    600 16px Outfit,
+    Mukta;
+  color: inherit;
+}
+@media (max-width: 380px) {
+  .deeds b {
+    padding: 5px 4px;
+  }
+  .deed-art span {
+    font-size: 9px;
+  }
+  .deed-art > svg {
+    margin-right: 12px;
+  }
+}
+@media (max-width: 370px) {
+  #brand svg {
+    display: none;
+  }
+}
+dialog:has(.deed-section)>.close{position:sticky;float:right;top:0;right:0;z-index:1}
+dialog:has(.deed-section)>p{display:inline-block;margin:4px 0 6px}
+dialog:has(.deed-section)>.wallet{margin:5px 0}
+.deeds .deed>div:not(.deed-art,.ladder){padding:4px 0}
+.deed-art{padding:8px}
+.deed h4{padding-bottom:6px;margin-bottom:3px}
+@media(min-width:621px){
+ dialog:has(.deed-section)>.wallet{display:inline-flex;vertical-align:middle;margin:0 18px}
+ dialog:has(.deed-section)>p:last-of-type{float:right}
+ .deed-section{margin-top:9px;padding-top:10px}
+}

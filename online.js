@@ -1,0 +1,385 @@
+import { offer, selectSale, loanDialog } from "./bank";
+import { callPanel } from "./call";
+import { money, tiles } from "./data";
+import { createElement, Video, Users, KeyRound, LogOut } from "lucide";
+import "./online.css";
+const icon = (i) => createElement(i).outerHTML;
+const $ = (s) => document.querySelector(s);
+const bi = (a, b) => `<span>${a}<small>${b}</small></span>`;
+async function post(path, body = {}) {
+  const response = await fetch("/api/" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.headers.get("content-type")?.includes("application/json"))
+    throw Error("Game server unavailable");
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error);
+  return data;
+}
+export async function online({ render, motion, results }) {
+  const sidebar = $("aside"),
+    roll = $("#roll");
+  const lobby = document.createElement("section");
+  lobby.id = "lobby";
+  lobby.className = "panel";
+  sidebar.prepend(lobby);
+  document.body.classList.add("lobby");
+  $("#tools").lastChild.hidden = true;
+  const solo = '<a class="solo" href="?solo">एकट्याने खेळा · Play offline</a>';
+  let session;
+  try {
+    session = await post("session");
+  } catch (e) {
+    lobby.innerHTML = bi("सर्व्हर उपलब्ध नाही", e.message) + solo;
+    return;
+  }
+  const auth = (register) => {
+    lobby.innerHTML = `<div class="symbol">${icon(Video)}</div><h2>${bi("मित्रासोबत खेळा", "Play with a friend")}</h2>
+  <p>${bi("२ ते ४ खेळाडू, एक खासगी खोली", "Private room for 2–4 players")}</p>
+  <form><label>${bi("वापरकर्ता नाव", "Username")}<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="Siddhant"></label>
+  <label>${bi("पासवर्ड", "Password")}<input name="password" required type="password" minlength="8" maxlength="128" autocomplete="${register ? "new" : "current"}-password" placeholder="8+ characters"></label>
+  <div role="alert"></div><button class="primary">${icon(KeyRound)}${register ? bi("खाते तयार करा", "Create account") : bi("लॉग इन करा", "Sign in")}</button></form>
+  <button class="switch">${register ? "लॉग इन करा · Sign in" : "नवीन खाते · Create account"}</button>${solo}`;
+    $(".switch").onclick = () => auth(!register);
+    $("#lobby form").onsubmit = async (e) => {
+      e.preventDefault();
+      const b = $("#lobby .primary");
+      b.disabled = true;
+      try {
+        await post(
+          register ? "register" : "login",
+          Object.fromEntries(new FormData(e.target)),
+        );
+        session = await post("session");
+        enter();
+      } catch (e) {
+        $("#lobby [role=alert]").textContent = e.message;
+        b.disabled = false;
+      }
+    };
+  };
+  const options = (size, min = 2) =>
+    [2, 3, 4]
+      .map(
+        (n) =>
+          `<option value="${n}" ${n === size ? "selected" : ""} ${n < min ? "disabled" : ""}>${n}</option>`,
+      )
+      .join("");
+  async function join(path) {
+    const buttons = lobby.querySelectorAll("button");
+    buttons.forEach((b) => (b.disabled = true));
+
+    try {
+      await post(path, {
+        code: $("#code").value,
+        capacity: Number($("#capacity").value),
+      });
+      location.reload();
+    } catch (e) {
+      $("#lobby [role=alert]").textContent = e.message;
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+  function enter() {
+    if (!session.user) return auth(false);
+    if (session.room) return openRoom();
+    lobby.innerHTML = `<div class="symbol">${icon(Users)}</div>
+  <h2>${bi("नमस्कार, " + session.user, "Welcome, " + session.user)}</h2>
+  <p>${bi("मित्राला कोड पाठवा", "Create a room and share its code")}</p>
+  <label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
+  <button id="create" class="primary">${bi("खोली तयार करा", "Create room")}</button>
+  <form><label>${bi("मित्राचा कोड", "Friend’s room code")}<input id="code" maxlength="32" autocapitalize="characters" spellcheck="false" required autocomplete="off" placeholder="XXXXXXXXXX"></label>
+  <div role="alert"></div><button class="secondary">${bi("सामील व्हा", "Join room")}</button></form>
+  <button id="logout">${icon(LogOut)} बाहेर पडा · Sign out</button>${solo}`;
+    $("#create").onclick = () => join("create");
+    $("#lobby form").onsubmit = (e) => {
+      e.preventDefault();
+      join("join");
+    };
+    $("#logout").onclick = async () => {
+      await post("logout");
+      location.reload();
+    };
+  }
+  function openRoom() {
+    document.body.classList.replace("lobby", "live");
+    lobby.remove();
+    sidebar.insertAdjacentHTML(
+      "afterbegin",
+      '<section id="call" class="panel"></section>',
+    );
+    roll.insertAdjacentHTML(
+      "afterend",
+      '<section id="prompt" class="panel" hidden></section>',
+    );
+    const prompt = $("#prompt");
+    let latest,
+      seen = -1,
+      animating = false,
+      paused = true,
+      closed = false;
+    const events = new EventSource("/api/events");
+    function close(message) {
+      if (closed) return;
+      closed = true;
+      events.close();
+      call.stop();
+      if (message) alert(message);
+      location.reload();
+    }
+    roll.disabled = true;
+    roll.innerHTML = bi("जोडत आहे", "Connecting…");
+    const call = callPanel($("#call"), post, session.ice, async () => {
+      if (
+        !confirm(
+          latest?.seat === 0
+            ? "सर्वांसाठी खोली बंद करायची? · End room for everyone?"
+            : "खोली सोडायची? · Leave and give up your seat?",
+        )
+      )
+        return;
+      try {
+        await post("leave", { code: session.room });
+      } finally {
+        close();
+      }
+    });
+    $(".roomhead").insertAdjacentHTML(
+      "afterend",
+      '<div class="seats" id="occupancy"></div>',
+    );
+    function capacityBar(data) {
+      const { seat, users, capacity, game } = data;
+      $("#occupancy").innerHTML =
+        bi(
+          "खेळाडू " + users.length + " / " + capacity,
+          users.length + " of " + capacity + " joined",
+        ) +
+        (seat === 0 && !game.over
+          ? `<label>${bi("मर्यादा", "Seats")}<select id="resize" aria-label="Change room capacity">${options(capacity, users.length)}</select></label>`
+          : bi("यजमान", users[0]));
+      const resize = $("#resize");
+      if (resize)
+        resize.onchange = async () => {
+          resize.disabled = true;
+          try {
+            await post("resize", {
+              code: data.code,
+              capacity: Number(resize.value),
+            });
+          } catch (err) {
+            $("#notice").textContent = err.message;
+            capacityBar(latest);
+          }
+        };
+    }
+    async function act(action, assets) {
+      if (paused || animating || closed) return;
+      roll.disabled = true;
+      prompt.querySelectorAll("button").forEach((b) => (b.disabled = true));
+      try {
+        await post("move", {
+          code: latest.code,
+          action,
+          assets,
+          rev: latest.game.rev,
+        });
+      } catch (e) {
+        $("#notice").textContent = e.message;
+        draw();
+      }
+    }
+    function draw() {
+      if (!latest || closed || animating) return;
+      const { game: g, seat, users, online } = latest;
+      const i = g.turn,
+        n = g.players[i].pos,
+        t = tiles[n],
+        phase = g.phase;
+      const owner = users[g.owners[n]],
+        due = money(t.price * 0.2 * 2 ** g.levels[n]);
+      const active = phase === "request" ? g.owners[n] : i;
+      const bankAction =
+        phase === "roll" && seat === i && !paused && !g.over
+          ? (action, assets) => {
+              if (latest.game.rev === g.rev && latest.seat === seat)
+                act(action, assets);
+            }
+          : null;
+      render(g, users, seat, bankAction);
+      roll.hidden = false;
+      roll.disabled = true;
+      prompt.hidden = true;
+      prompt.innerHTML = "";
+      const missing = online.findIndex((v, k) => !v && !g.players[k].out);
+      if (
+        !g.over &&
+        (paused || missing !== -1 || (!g.rev && users.length < latest.capacity))
+      ) {
+        roll.innerHTML = paused
+          ? bi("पुन्हा जोडत आहे", "Reconnecting…")
+          : missing !== -1
+            ? bi("पुन्हा जोडण्याची प्रतीक्षा", "Waiting for " + users[missing])
+            : bi("मित्राला हा कोड पाठवा", latest.code);
+        return;
+      }
+      if (g.over) {
+        roll.disabled = false;
+        roll.innerHTML = bi("निकाल", "Results");
+        roll.onclick = results;
+        return;
+      }
+      if (active !== seat) {
+        roll.innerHTML = bi(
+          users[active] + " चा डाव",
+          phase === "request"
+            ? "Considering rent waiver"
+            : "Waiting for " + users[active],
+        );
+        return;
+      }
+      if (phase === "roll") {
+        roll.disabled = false;
+        roll.onclick = () => act("roll");
+        return;
+      }
+      roll.hidden = true;
+      prompt.hidden = false;
+      let text = bi(t.mr, t.en),
+        actions = [];
+      if (phase === "buy" && g.players[i].cash < t.price) {
+        const { summary, enough, sell, skip, canBorrow, borrow } = offer(g);
+        prompt.innerHTML =
+          "<div>" +
+          text +
+          bi("भाडे " + due, "Rent") +
+          "</div>" +
+          summary +
+          "<footer>" +
+          (canBorrow
+            ? '<button data-action="mortgage">' + borrow + "</button>"
+            : "") +
+          (enough ? '<button data-action="sell">' + sell + "</button>" : "") +
+          '<button data-action="skip">' +
+          skip +
+          "</button></footer>";
+        prompt.querySelector('[data-action="skip"]').onclick = () =>
+          act("skip");
+        if (canBorrow)
+          prompt.querySelector('[data-action="mortgage"]').onclick =
+            async () => {
+              const choice = await loanDialog(g, true);
+              if (choice && latest.game.rev === g.rev && latest.seat === seat)
+                act(choice.action, choice.assets);
+            };
+        if (enough)
+          prompt.querySelector('[data-action="sell"]').onclick = async () => {
+            const selection = await selectSale(g);
+            if (selection && latest.game.rev === g.rev && latest.seat === seat)
+              act("sell", selection);
+          };
+        return;
+      }
+      if (["buy", "upgrade"].includes(phase)) {
+        const buy = phase === "buy",
+          price = money(buy ? t.price : t.price / 2);
+        text += bi("भाडे " + due, "Current rent");
+        actions = [
+          [
+            phase,
+            bi((buy ? "खरेदी " : "बांधकाम ") + price, buy ? "Buy" : "Upgrade"),
+          ],
+          ["skip", bi("पुढे जा", "Skip")],
+        ];
+      } else if (phase === "card") {
+        const [m, e, v] = g.card;
+        text += bi(m + " " + (v < 0 ? "−" : "+") + money(Math.abs(v)), e);
+        actions = [["continue", bi("पुढे जा", "Continue")]];
+      } else if (phase === "request") {
+        text += bi(
+          users[i] + " साठी " + due + " माफ करायचे?",
+          users[i] + " asks for a one-time waiver",
+        );
+        actions = [
+          ["waive", bi("माफ करा", "Waive rent")],
+          ["decline", bi("भाडे घ्या", "Decline")],
+        ];
+      } else {
+        text += bi(
+          (phase === "due" ? "विनंती नाकारली · " : "") + "भाडे " + due,
+          (phase === "due" ? "Declined · " : "") + "Pay " + owner,
+        );
+        if (g.players[i].cash < t.price * 0.2 * 2 ** g.levels[n])
+          text += bi("भरल्यास बाद व्हाल", "Payment eliminates you");
+        actions = [["pay", bi(owner + " ला द्या", "Pay " + due)]];
+        if (phase === "rent")
+          actions.push(["ask", bi("भाडेमाफी मागा", "Ask to waive")]);
+      }
+      prompt.innerHTML =
+        "<div>" +
+        text +
+        "</div><footer>" +
+        actions
+          .map(
+            ([id, label]) =>
+              '<button data-action="' + id + '">' + label + "</button>",
+          )
+          .join("") +
+        "</footer>";
+      prompt
+        .querySelectorAll("button")
+        .forEach((b) => (b.onclick = () => act(b.dataset.action)));
+    }
+    let queue = Promise.resolve();
+    async function update(data) {
+      if (closed) return;
+      const g = data.game;
+      if (seen >= 0 && g.rev > seen && g.motion) {
+        animating = true;
+        roll.disabled = true;
+        prompt.hidden = true;
+        roll.hidden = false;
+        roll.innerHTML = bi(
+          "चाल सुरू आहे",
+          data.users[g.motion.i] +
+            " rolled " +
+            g.motion.dice.reduce((a, b) => a + b),
+        );
+        await motion(g.motion);
+        animating = false;
+      }
+      seen = g.rev;
+      latest = data;
+      draw();
+    }
+    events.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      if (data.type === "ended") return close();
+      if (data.type === "replaced") {
+        closed = true;
+        events.close();
+        call.stop();
+        location.replace("?solo");
+        return;
+      }
+      if (data.type === "signal") return call.signal(data);
+      paused = false;
+      call.state(data);
+      capacityBar(data);
+      queue = queue.then(() => update(data)).catch(() => location.reload());
+    };
+    events.onerror = () => {
+      paused = true;
+      call.disconnect();
+      draw();
+      if (events.readyState === EventSource.CLOSED) close();
+    };
+    window.addEventListener("pagehide", () => events.close(), { once: true });
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) location.reload();
+    });
+  }
+  enter();
+}

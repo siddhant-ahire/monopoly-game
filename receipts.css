@@ -1,0 +1,188 @@
+#receipts {
+  background: none;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  position: fixed;
+  inset: max(12px, env(safe-area-inset-top)) 0 auto;
+  margin: auto;
+  width: min(390px, 94vw);
+  z-index: 200;
+  pointer-events: none;
+}
+.receipt {
+  background: #112f53;
+  color: white;
+  border: 1px solid #ffffff5c;
+  border-radius: 20px;
+  box-shadow:
+    0 12px 34px #09254345,
+    0 3px 5px #09254322;
+  overflow: hidden;
+  animation:
+    receipt-enter 0.38s cubic-bezier(0.19, 1.35, 0.42, 1) both,
+    receipt-exit 0.27s ease-in 2.93s forwards;
+}
+.receipt-player {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+}
+.receipt-player + .receipt-player {
+  border-top: 1px solid #ffffff26;
+}
+.receipt-player .avatar {
+  width: 34px;
+  flex: none;
+  border-bottom: 3px solid var(--player);
+}
+.receipt-person {
+  flex: 1;
+  min-width: 0;
+}
+.receipt-name {
+  font:
+    800 17px/1.4 Outfit,
+    Mukta,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.receipt-balance {
+  font:
+    600 13px/1.4 Outfit,
+    sans-serif;
+  color: #d1e4fa;
+}
+.receipt-balance span {
+  color: #92b7da;
+}
+.receipt-delta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font:
+    800 clamp(19px, 5.8vw, 25px) Outfit,
+    sans-serif;
+  animation: money-pop 0.48s 0.13s backwards;
+}
+.receipt-delta.credit {
+  color: #71fac1;
+}
+.receipt-delta.debit {
+  color: #ff998f;
+}
+.receipt-delta svg {
+  width: 21px;
+  color: #ffd266;
+  animation: money-flip 0.72s ease-out;
+}
+.receipt-note,
+.receipt-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.receipt-note {
+  background: #f9fcff;
+  color: #153658;
+  padding: 9px 14px;
+  font:
+    800 16px/1.2 Mukta,
+    sans-serif;
+}
+.receipt-note svg {
+  width: 21px;
+  flex: none;
+  color: #2674ca;
+}
+.receipt-note small {
+  font-size: 12px;
+}
+.receipt-item {
+  margin-left: auto;
+  text-align: right;
+  justify-content: flex-end;
+  max-width: 58%;
+  animation: deed-in 0.36s 0.18s backwards;
+}
+.receipt-item b {
+  font:
+    800 20px/24px Outfit,
+    sans-serif;
+  background: #d4f8e9;
+  color: #007854;
+  border-radius: 8px;
+  width: 24px;
+  text-align: center;
+  flex: none;
+}
+.receipt[data-kind="sell"] b {
+  color: #b03832;
+  background: #ffe2dc;
+}
+@keyframes receipt-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-40%) scale(0.92);
+  }
+}
+@keyframes receipt-exit {
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes money-pop {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.13);
+  }
+}
+@keyframes money-flip {
+  from {
+    transform: rotateY(360deg) translateY(10px);
+  }
+}
+@keyframes deed-in {
+  from {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .receipt,
+  .receipt * {
+    animation: none !important;
+  }
+}
+.flying-deed {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 47px;
+  border-radius: 7px;
+  background: white;
+  border: 2px solid white;
+  box-shadow: 0 5px 16px #06162c55;
+  color: #16375d;
+  overflow: hidden;
+  padding-top: 8px;
+}
+.flying-deed::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 10px;
+  background: var(--band);
+}
+.flying-deed svg {
+  width: 20px;
+  height: 20px;
+}

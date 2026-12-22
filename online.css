@@ -1,0 +1,397 @@
+[hidden],
+body.lobby aside > :not(#lobby) {
+  display: none !important;
+}
+body.lobby aside {
+  height: auto;
+}
+#lobby {
+  padding: clamp(18px, 2vw, 30px);
+  text-align: center;
+}
+#lobby h2 {
+  justify-content: center;
+  margin: 14px 0;
+}
+#lobby p {
+  margin: 12px 0 20px;
+  font-size: 17px;
+}
+#lobby p small {
+  font-size: 14px;
+}
+#lobby label {
+  display: block;
+  text-align: left;
+  margin: 14px 0;
+  font-size: 16px;
+}
+#lobby input {
+  margin-top: 6px;
+  width: 100%;
+  border-radius: 12px;
+  padding: 11px;
+  border: 1px solid #cddfee;
+  background: #f5faff;
+  font:
+    600 16px Outfit,
+    Mukta;
+  color: #142f53;
+}
+#lobby button,
+.symbol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+#lobby button {
+  width: 100%;
+  border-radius: 14px;
+  padding: 11px;
+  margin: 12px 0;
+}
+#lobby .primary,
+.symbol {
+  background: linear-gradient(135deg, #3596ff, #135bd5);
+  color: white;
+  box-shadow: 0 4px #104eae;
+}
+.symbol {
+  width: 58px;
+  height: 54px;
+  border-radius: 18px;
+  margin: 0 auto 18px;
+}
+#lobby .primary small {
+  color: white;
+}
+#lobby .secondary,
+#lobby .switch {
+  background: #e3f0ff;
+  color: #1355a6;
+}
+#lobby .switch,
+#logout,
+.solo,
+.back-live {
+  font:
+    600 15px Outfit,
+    Mukta;
+}
+#lobby [role="alert"] {
+  color: #a03535;
+  font-size: 15px;
+}
+.solo,
+.back-live {
+  color: #40668a;
+  text-decoration: none;
+  display: block;
+}
+.back-live {
+  background: white;
+  padding: 8px 14px;
+  border-radius: 18px;
+  order: -1;
+}
+#call {
+  padding: 12px 15px;
+}
+.roomhead,
+.media,
+.feeds,
+#copy,
+#prompt > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roomhead,
+#prompt > div {
+  justify-content: space-between;
+  font-size: 14px;
+}
+#copy {
+  font: 800 15px Outfit;
+  padding: 4px 6px;
+  border-radius: 8px;
+  color: #1967c7;
+  background: #e6f2ff;
+}
+#copy svg {
+  width: 16px;
+  height: 16px;
+}
+#connection {
+  font-size: 12px;
+  text-align: right;
+}
+.feeds {
+  margin: 10px 0;
+}
+.feeds > div {
+  position: relative;
+  width: 50%;
+  aspect-ratio: 1.55;
+  overflow: hidden;
+  border-radius: 13px;
+  background: linear-gradient(155deg, #255483, #142d50);
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.feeds video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+#mine {
+  transform: scaleX(-1);
+}
+.feeds span {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  background: #0b1f36ad;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font:
+    600 12px Outfit,
+    Mukta;
+}
+.feeds strong {
+  margin: 0 0 10px;
+  font-size: 28px;
+}
+.media {
+  justify-content: center;
+}
+.media button {
+  display: grid;
+  place-items: center;
+  background: #eaf4fe;
+  border-radius: 15px;
+  height: 36px;
+  width: 52px;
+}
+.media button[aria-pressed="true"] {
+  background: #1573da;
+  color: white;
+}
+.media svg {
+  width: 19px;
+}
+.media #hangup {
+  background: #ffe4e1;
+  color: #bc3030;
+}
+#notice:not(:empty) {
+  font-size: 14px;
+  text-align: center;
+  margin-top: 6px;
+  cursor: pointer;
+}
+body.live aside {
+  height: 98%;
+  gap: 14px;
+}
+body.live .player {
+  height: 57px;
+}
+body.live .player.self {
+  box-shadow: inset 4px 0 var(--c);
+}
+body.live .player > span:first-of-type {
+  min-width: 0;
+  flex: 1;
+}
+body.live .player small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+body.live #players,
+body.live #history,
+#prompt {
+  padding: 12px;
+}
+body.live h3 {
+  font-size: 19px;
+  margin: 0 0 8px;
+}
+body.live #roll:disabled {
+  filter: saturate(0.6);
+  font-size: 19px;
+  cursor: default;
+}
+#prompt footer {
+  margin-top: 10px;
+}
+#prompt footer button {
+  padding: 8px;
+  font-size: 16px;
+}
+#prompt footer button small {
+  font-size: 13px;
+}
+#prompt > div > span:last-child {
+  text-align: right;
+}
+#prompt > div {
+  font-size: 17px;
+}
+body.live #history {
+  min-height: 110px;
+}
+@media (min-width: 801px) and (max-height: 790px) {
+  body.live aside {
+    overflow: auto;
+    padding: 0 4px 6px;
+    scrollbar-width: thin;
+  }
+  body.live aside > * {
+    flex-shrink: 0;
+  }
+  body.live .feeds > div {
+    height: 76px;
+  }
+  body.live #history {
+    max-height: 175px;
+  }
+}
+@media (max-width: 800px), (max-height: 590px) {
+  body.live aside {
+    height: auto;
+  }
+  body.live #call {
+    order: -3;
+  }
+  body.live #prompt {
+    order: -1;
+  }
+  body.live .feeds > div {
+    height: 100px;
+  }
+  body.lobby main {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  body.lobby aside {
+    order: -1;
+    max-width: 420px;
+    margin: 15px auto;
+  }
+  body.lobby #stage {
+    flex: none;
+  }
+  body.lobby #zoom {
+    display: none;
+  }
+  .back-live {
+    font-size: 12px;
+    padding: 5px;
+  }
+}
+
+#leave {
+  display: grid;
+  place-items: center;
+  color: #b52e2e;
+  border-radius: 8px;
+  background: #ffeded;
+  padding: 5px;
+}
+#leave svg {
+  width: 16px;
+  height: 16px;
+}
+#notice {
+  cursor: pointer;
+}
+body.live #roll {
+  flex-shrink: 0;
+}
+#prompt footer button {
+  overflow-wrap: anywhere;
+}
+body.live #prompt > div {
+  overflow-wrap: anywhere;
+}
+#lobby label.seats,
+.seats,
+.seats label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  text-align: left;
+  margin: 0;
+}
+.seats select {
+  padding: 6px 12px;
+  background: #e4f0ff;
+  color: #1658ac;
+}
+#occupancy {
+  margin-top: 8px;
+  font-size: 15px;
+}
+#occupancy small {
+  font-size: 12px;
+}
+#occupancy > span:last-child {
+  text-align: right;
+}
+.feeds:has(> div:nth-child(3)) {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.feeds:has(> div:nth-child(3)) > div {
+  width: 100%;
+  height: 76px;
+}
+.feeds span {
+  max-width: 92%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (min-width: 801px) and (min-height: 591px) {
+  body.live aside {
+    overflow-y: auto;
+    padding: 0 5px 8px;
+    scrollbar-width: thin;
+  }
+  body.live aside > * {
+    flex-shrink: 0;
+  }
+  body.live #history {
+    max-height: 200px;
+  }
+  body.live:has(.player:nth-child(4)) .player {
+    height: 47px;
+  }
+  body.live:has(.player:nth-child(4)) aside {
+    gap: 10px;
+  }
+}
+#camera-device {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 14px;
+  padding: 7px;
+}
+#unlock-audio {
+  width: 100%;
+  padding: 9px;
+  margin-top: 9px;
+  font-size: 16px;
+  border-radius: 12px;
+  background: #ffda77;
+  color: #142f53;
+}
