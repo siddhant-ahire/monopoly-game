@@ -8,7 +8,7 @@ const browser = await chromium.launch({
 try {
   for (const [width, height] of [[1360, 768], [390, 844], [320, 568]]) {
     const p = await browser.newPage({ viewport: { width, height } });
-    p.setDefaultTimeout(9000);
+    p.setDefaultTimeout(30000);
     const videos = [];
     p.on("request", (r) => {
       if (r.url().endsWith(".mp4")) videos.push(r.url());
@@ -21,6 +21,8 @@ try {
     await p.fill('[name=name]', "Demo");
     await p.click(".promo-preview");
     await p.waitForFunction(() => document.querySelector(".promo-viewer video")?.currentTime > 0.2);
+    assert.equal(new URL(videos[0]).hostname, "res.cloudinary.com");
+    assert(videos[0].endsWith("/trailer-web.mp4"));
     const vid = p.locator(".promo-viewer video");
     const box = await vid.boundingBox();
     assert(box.width <= width && box.height <= height);
@@ -38,9 +40,12 @@ try {
     await p.click(".switch");
     assert(await p.isVisible(".promo-preview"));
     if (width === 390) {
-      const range = await fetch(videos[0], {headers: {Range: "bytes=0-1"}});
-      assert.equal(range.status, 206);
-      assert.equal((await range.arrayBuffer()).byteLength, 2);
+      await p.route("**/trailer-web.mp4", (route) => route.abort());
+      await p.click(".promo-preview");
+      const backup = p.locator(".promo-viewer a");
+      await backup.waitFor();
+      assert.match(await backup.getAttribute("href"), /cloudinary\.com\/.*Marathi-72s\.mp4$/);
+      await p.click(".promo-viewer button");
       await p.fill('[name=name]', "TrailerDemo");
       await p.fill('[name=password]', "demo-pass-1234");
       await p.click(".primary");

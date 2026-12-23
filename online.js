@@ -1,5 +1,3 @@
-import promoVideo from "./promo/Mumbai-Tycoon-Marathi-72s.mp4?url";
-import promoCover from "./promo/Mumbai-Tycoon-Marathi-Cover.jpg?url";
 import { roomMusic } from "./music";
 import {
   modePicker,
@@ -21,13 +19,16 @@ import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
 const $ = (s) => document.querySelector(s);
 const bi = (a, b) => `<span>${a}<small>${b}</small></span>`;
+const promoCover = "https://res.cloudinary.com/u3gtkld9/image/upload/v1798038590/Mumbai-Tycoon-Marathi-Cover.jpg";
+const promoVideo = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798038599/trailer-web.mp4";
+const promoFullHD = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798038639/Mumbai-Tycoon-Marathi-72s.mp4";
 function showPromo() {
   const viewer = document.createElement("dialog");
   viewer.className = "promo-viewer";
   viewer.setAttribute("aria-label", "मुंबई व्यापार · Game trailer");
   viewer.innerHTML = `<button aria-label="बंद करा · Close">${icon(X)}</button>
     <video playsinline controls preload="none" poster="${promoCover}" src="${promoVideo}"></video>
-    <a hidden href="${promoVideo}">व्हिडिओ उघडा · Open video</a>`;
+    <a hidden href="${promoFullHD}" target="_blank" rel="noopener">पूर्ण व्हिडिओ उघडा · Open Full HD video</a>`;
   const video = viewer.querySelector("video");
   video.onerror = () => {
     viewer.querySelector("a").hidden = false;

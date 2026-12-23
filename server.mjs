@@ -15,8 +15,6 @@ const serve = (req, res) =>
       html: "text/html; charset=utf-8",
       css: "text/css",
       js: "text/javascript",
-      jpg: "image/jpeg",
-      mp4: "video/mp4",
       woff2: "font/woff2",
       woff: "font/woff",
     }[file.split(".").pop()];
@@ -28,32 +26,7 @@ const serve = (req, res) =>
     res.setHeader("Content-Type", type);
     res.setHeader("Permissions-Policy", "camera=(self), microphone=(self)");
     res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
-    const source = "dist" + file;
-    if (type === "video/mp4") {
-      // Safari probes the first bytes before playback and requests ranges on seek.
-      fs.stat(source, (error, stat) => {
-        if (error || !stat.isFile()) return res.writeHead(404).end();
-        const size = stat.size;
-        res.setHeader("Accept-Ranges", "bytes");
-        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
-        let start = 0, end = size - 1;
-        if (range && req.method === "GET") {
-          start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
-          if (range[1] && range[2]) end = Math.min(end, Number(range[2]));
-          if (start > end)
-            return res.writeHead(416, { "Content-Range": "bytes */" + size }).end();
-          res.statusCode = 206;
-          res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
-        }
-        res.setHeader("Content-Length", end - start + 1);
-        if (req.method === "HEAD") return res.end();
-        const stream = fs.createReadStream(source, { start, end });
-        res.on("close", () => stream.destroy());
-        stream.on("error", () => res.destroy()).pipe(res);
-      });
-      return;
-    }
-    fs.createReadStream(source)
+    fs.createReadStream("dist" + file)
       .on("error", () => {
         res.writeHead(404);
         res.end();
