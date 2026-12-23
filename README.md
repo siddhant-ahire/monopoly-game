@@ -35,7 +35,7 @@ Use **Starting budget per player** when creating a room or starting a new offlin
 - On 4×4 through 6×6, roll one die and earn another roll on a six. On 7×7 through 12×12, roll two dice and earn another roll only on double six. Resolve the current space first. This also applies to the final turn of a Quick game.
 - Before rolling, choose **Trade** to exchange multiple deeds and rupees. Both sides must give something, with at least one deed in the trade. The recipient accepts or declines. The proposer may cancel. The offer freezes play until resolved. Mortgaged cards are excluded. Offline bots accept if they receive at least as much value as they give.
 - Choose **Sell assets** before rolling to sell to the bank. At zero cash, you can continue with property. When cash is negative, use **Sell to bank**, **Trade** for cash or **Mortgage**. Combine options until the deficit is covered or the last property is gone. A declined or cancelled offer returns to these choices. At zero or below, pledged cards may be sold with their loan payoff deducted. Elimination requires both nonpositive cash and no remaining property.
-- A complete colour set charges level 3 rent. A mortgaged deed counts toward ownership but earns no rent. The bonus affects rent only. Actual upgrades transfer with a traded deed, while sales to the bank clear the upgrades. The coloured flames and L1–L3 badges show effective rent levels.
+- A complete colour set charges level 3 rent. A mortgaged deed counts toward ownership but earns no rent. The bonus affects rent only. Actual upgrades transfer with a traded deed, while sales to the bank clear the upgrades. Border flames show effective rent levels in yellow (L1), red (L2) and blue (L3), alongside the level badges.
 
 ## Two physical devices
 

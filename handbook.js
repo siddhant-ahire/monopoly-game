@@ -124,8 +124,8 @@ const lessons = [
     Building2,
     "पूर्ण रंगसंच",
     "Full colour set",
-    "एका रंगाच्या सर्व जागा तुमच्या असतील तर थेट स्तर ३ भाडे मिळते. ज्वाळा भाड्याचा स्तर दाखवतात. संच फुटल्यास मूळ स्तर लागू होतो. तारण ठेवलेल्या जागेवर भाडे मिळत नाही.",
-    "Own every property of a colour to charge level 3 rent. Flames indicate rent level. Breaking a set restores built levels. Mortgaged cards earn no rent.",
+    "एका रंगाच्या सर्व जागा तुमच्या असतील तर थेट स्तर ३ भाडे मिळते. कडेवरील ज्वाळा भाड्याचा स्तर दाखवतात. स्तर १ पिवळा, २ लाल आणि ३ निळा. संच फुटल्यास मूळ स्तर लागू होतो. तारण ठेवलेल्या जागेवर भाडे मिळत नाही.",
+    "Own every property of a colour to charge level 3 rent. Border flames show the rent level. Yellow means level 1, red means level 2 and blue means level 3. Breaking a set restores built levels. Mortgaged cards earn no rent.",
   ],
   [
     Landmark,

@@ -1,3 +1,4 @@
+import { cashNotes } from "../effects.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { snapshot, transactions } from "../transactions.js";
@@ -75,4 +76,28 @@ test("Receipt · no invented purchase on load, seat change or missed revisions",
   g.players.pop();
   g.rev = 1;
   assert.deepEqual(transactions(before, snapshot(g), g), []);
+});
+
+test("Sound · money in rises, money out falls, no cash means silence", () => {
+  const rows = [
+    { i: 1, from: 500, to: 0 },
+    { i: 0, from: 0, to: 500 },
+  ];
+  for (const kind of ["rent", "trade", "chance", "chest"]) {
+    const incoming = cashNotes(kind, rows, 0);
+    const outgoing = cashNotes(kind, rows, 1);
+    assert(incoming.at(-1) > incoming[0]);
+    assert(outgoing.at(-1) < outgoing[0]);
+    assert.deepEqual(cashNotes(kind, rows), outgoing);
+    assert.deepEqual(cashNotes(kind, rows, 2), []);
+  }
+  assert.deepEqual(cashNotes("trade", [{ i: 1, from: 40, to: 40 }], 1), []);
+  for (const kind of ["start", "sell", "mortgage"]) {
+    const notes = cashNotes(kind, rows, 0);
+    assert(notes.every((n, i) => !i || n > notes[i - 1]));
+  }
+  for (const kind of ["buy", "upgrade", "police", "repay"]) {
+    const notes = cashNotes(kind, rows, 1);
+    assert(notes.every((n, i) => !i || n < notes[i - 1]));
+  }
 });

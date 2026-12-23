@@ -31,6 +31,7 @@ import {
   propertyValue,
   validDeal,
 } from "./data";
+import { gameSounds } from "./effects.js";
 import { receipts } from "./receipts";
 import { offer, selectSale, loanDialog } from "./bank";
 import { online } from "./online";
@@ -89,27 +90,14 @@ const avatar = (
 <path fill="${people[i]}" d="M3 15Q3 1 20 1t17 14z"/><rect x="1" y="12" width="38" height="5" rx="2.5" fill="${people[i]}"/>
 <circle cx="20" cy="8" r="2.7" fill="white"/>
 <path d="M14 21v2m12-2v2m-9 4q3 3 6 0" fill="none" stroke="#241926" stroke-width="2.5" stroke-linecap="round"/></svg>`;
-const notices = receipts(avatar, names, solo);
-let audio,
-  sound = true,
-  busy = false,
+const sounds = gameSounds();
+const { tone } = sounds;
+const notices = receipts(avatar, names, solo, sounds.transaction);
+let busy = false,
   s,
   scale = 1;
-function tone(hz, d = 0.12) {
-  if (!sound) return;
-  audio ??= new AudioContext();
-  let o = audio.createOscillator(),
-    g = audio.createGain();
-  o.connect(g);
-  g.connect(audio.destination);
-  o.frequency.value = hz;
-  g.gain.value = 0.09;
-  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + d);
-  o.start();
-  o.stop(audio.currentTime + d);
-}
 function tools() {
-  $("#tools").innerHTML = [sound ? Volume2 : VolumeX, BookOpen, Settings]
+  $("#tools").innerHTML = [sounds.enabled ? Volume2 : VolumeX, BookOpen, Settings]
     .map(
       (i, j) =>
         '<button aria-label="' +
@@ -121,7 +109,7 @@ function tools() {
     .join("");
   let [vol, help, set] = $("#tools").children;
   vol.onclick = () => {
-    sound = !sound;
+    sounds.toggle();
     tools();
     tone(660);
   };
@@ -396,6 +384,7 @@ async function localAction(action, assets) {
 function render(
   bankAction = solo && !busy && !s.over ? localAction : null,
   connected,
+  seat,
 ) {
   viewBoard(s);
   if (solo && s.turn >= s.humans) bankAction = null;
@@ -470,7 +459,7 @@ function render(
       )
       .join("");
   if (controls) $("#players").scrollTop = 0;
-  notices.update(s);
+  notices.update(s, solo && s.humans === 1 ? 0 : seat);
   if ($("#make-trade"))
     $("#make-trade").onclick = async () => {
       const d = await offerDialog(
@@ -695,7 +684,6 @@ async function settleRent(i, o, n) {
   }
   tenant.cash -= amount;
   owner.cash += amount;
-  tone(690, 0.16);
   log(
     `${fromMr} ने ${toMr} ला ${fee} भाडे दिले`,
     `${fromEn} paid ${fee} to ${toEn} at ${tile.en}`,
@@ -799,7 +787,6 @@ async function turn() {
         p.cash -= v;
         if (o == null) s.owners[n] = i;
         else s.levels[n]++;
-        tone(880, 0.3);
         log(
           m + " · " + t.mr + " −" + money(v),
           e + (o == null ? " bought " : " upgraded ") + t.en,
@@ -976,7 +963,7 @@ if (solo) {
     render(game, users, seat, bankAction, connected) {
       s = game;
       users.forEach((name, i) => (names[i][1] = name));
-      render(bankAction, connected);
+      render(bankAction, connected, seat);
       document.querySelectorAll(".player")[seat].classList.add("self");
     },
     async motion({ dice, i, from }) {

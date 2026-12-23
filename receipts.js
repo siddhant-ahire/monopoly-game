@@ -73,7 +73,7 @@ function flyDeed(tray, el, player, tile, buying) {
   );
   motion.onfinish = () => card.remove();
 }
-export function receipts(avatar, names, solo) {
+export function receipts(avatar, names, solo, playSound) {
   const tray = document.createElement("div");
   tray.id = "receipts";
   tray.setAttribute("role", "status");
@@ -97,7 +97,7 @@ export function receipts(avatar, names, solo) {
   const queue = [];
   let timer;
   function show() {
-    const { kind, rows, assets, card, players } = queue.shift();
+    const { kind, rows, assets, card, players, seat } = queue.shift();
     const [mr, en, symbol] = labels[kind];
     const el = document.createElement("div");
     el.className = "receipt";
@@ -131,6 +131,7 @@ export function receipts(avatar, names, solo) {
       (node, j) => (node.textContent = players[j]),
     );
     tray.replaceChildren(el);
+    playSound(kind, rows, seat);
     if (tray.showPopover && !tray.matches(":popover-open")) tray.showPopover();
     for (const { i, to, from } of rows) {
       const player = document.querySelectorAll(".player")[i];
@@ -166,7 +167,7 @@ export function receipts(avatar, names, solo) {
       tray.replaceChildren();
       tray.hidePopover?.();
     },
-    update(game) {
+    update(game, seat) {
       const current = snapshot(game);
       if (solo) current.rev = undefined;
       const changes = transactions(previous, current, game);
@@ -174,6 +175,7 @@ export function receipts(avatar, names, solo) {
       for (const change of changes) {
         queue.push({
           ...change,
+          seat,
           players: change.rows.map(({ i }) => names[i][1]),
         });
       }

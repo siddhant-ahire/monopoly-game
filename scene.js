@@ -755,33 +755,66 @@ const lien = ink((a) => {
   a.fillRect(232, 280, 48, 95);
 });
 lien.depthTest = false;
-const flameMaterials = people.map((color) =>
-  ink(
-    (a) => {
-      a.translate(128, 192);
-      a.shadowColor = color;
-      a.shadowBlur = 20;
-      a.fillStyle = color;
-      a.beginPath();
-      a.moveTo(0, 56);
-      a.bezierCurveTo(-118, 45, -79, -52, -65, -73);
-      a.quadraticCurveTo(-57, -32, -31, -28);
-      a.bezierCurveTo(-55, -96, 18, -105, 0, -178);
-      a.bezierCurveTo(73, -106, 26, -53, 54, -44);
-      a.quadraticCurveTo(72, -62, 68, -88);
-      a.bezierCurveTo(119, -2, 69, 54, 0, 56);
-      a.fill();
-      a.fillStyle = "#fff7bd";
-      a.beginPath();
-      a.moveTo(0, 42);
-      a.bezierCurveTo(-47, 34, -29, -14, 2, -55);
-      a.bezierCurveTo(-4, -12, 62, 15, 0, 42);
-      a.fill();
-    },
-    256,
-    256,
-  ),
-);
+// One transparent surface per upgraded tile. The fire grows inward so it
+// stays inside the deed, including when adjacent properties have different levels.
+const fireTime = { value: 0 };
+const flameMaterials = [
+  ["#ffa000", "#ffdb00", "#fff891"],
+  ["#c30822", "#ff2027", "#ff9a52"],
+  ["#153adf", "#0076ff", "#69f6ff"],
+].map(([rim, flame, core], index) => new T.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  depthTest: false,
+  uniforms: {
+    clock: fireTime,
+    level: { value: index + 1 },
+    rim: { value: new T.Color(rim) },
+    flame: { value: new T.Color(flame) },
+    core: { value: new T.Color(core) },
+  },
+  vertexShader: `
+    varying vec2 point;
+    varying float phase;
+    void main() {
+      point = uv - 0.5;
+      phase = dot(modelMatrix[3].xz, vec2(2.31, 4.17));
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+    }
+  `,
+  fragmentShader: `
+    varying vec2 point;
+    varying float phase;
+    uniform float clock, level;
+    uniform vec3 rim, flame, core;
+    void main() {
+      vec2 q = abs(point) - 0.451;
+      float d = 0.043 - length(max(q, 0.)) - min(max(q.x, q.y), 0.);
+      float aa = max(0.002, fwidth(d) * 0.58);
+      if (d < -aa || d > 0.18) discard;
+      // Use the coordinate along each edge. Warp the tips more than the base.
+      float along = q.x > q.y ? point.y * sign(point.x) : -point.x * sign(point.y);
+      float t = clock * (3.4 + level * 0.35) + phase;
+      float x = along * 66. + phase;
+      x += d * 18. * sin(x * 0.39 - t) + 0.4 * sin(2.3 * x + t);
+      float wave = 0.5 + 0.5 * sin(x + 0.9 * sin(t + x * 0.6));
+      float tips = wave * wave * (0.65 + 0.35 * sin(1.72 * x - t * 1.6));
+      // Leave room for the price at the bottom and long place names at the sides.
+      float room = mix(0.48, 1., smoothstep(-0.39, 0.06, point.y));
+      float base = 0.021 + level * 0.005;
+      float height = base + room * (0.035 + level * 0.031) * (0.12 + tips);
+      float price = (1. - smoothstep(0.22, 0.34, abs(point.x))) *
+                    (1. - smoothstep(-0.4, -0.3, point.y));
+      height = mix(height, 0.024 + 0.009 * tips, price);
+      float fill = 1. - smoothstep(height - aa, height + aa, d);
+      float glow = 1. - smoothstep(height, height + 0.035, d);
+      vec3 color = mix(rim, flame, smoothstep(0., 0.018, d));
+      color = mix(color, core, 1. - smoothstep(0., height * 0.65, abs(d - 0.019)));
+      gl_FragColor = vec4(color, smoothstep(-aa, aa, d) * (fill * 0.77 + glow * 0.23));
+      #include <colorspace_fragment>
+    }
+  `,
+}));
 const levelBadges = [1, 2, 3].map((n) =>
   ink((a) => {
     a.fillStyle = "#102c4a";
@@ -794,7 +827,7 @@ const levelBadges = [1, 2, 3].map((n) =>
   }),
 );
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
-function addFlames(border, owner, level, index) {
+function addFlames(border, level) {
   const badge = mesh(
     border,
     geos.badge,
@@ -807,25 +840,15 @@ function addFlames(border, owner, level, index) {
   badge.renderOrder = 4;
   badge.material.depthTest = false;
   badge.castShadow = false;
-  for (const x of [-1, 1])
-    for (const z of [-1, 1]) {
-      const f = mesh(
-        border,
-        (geos.flame ??= new T.PlaneGeometry(1, 1)),
-        flameMaterials[owner],
-        x * 0.49,
-        0.05,
-        z * 0.57,
-      );
-      f.quaternion.copy(cam.quaternion);
-      f.castShadow = f.receiveShadow = false;
-      f.material.depthWrite = false;
-      f.material.depthTest = false;
-      f.renderOrder = 3;
-      f.userData.phase = index * 3 + x + z * 2;
-      f.userData.level = level;
-      markers[index].flames.push(f);
-    }
+  const ring = mesh(
+    border,
+    (geos.flame ??= new T.PlaneGeometry(1.12, 1.295)),
+    flameMaterials[level - 1],
+    0, 0.003, 0,
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.castShadow = ring.receiveShadow = false;
+  ring.renderOrder = 3;
 }
 export function sync(players, owners, levels, labels = [], loans = []) {
   if (tiles.length !== cells.length) {
@@ -850,7 +873,6 @@ export function sync(players, owners, levels, labels = [], loans = []) {
     if (g.name === key) return;
     g.name = key;
     g.clear();
-    markers[i].flames = [];
     if (owner == null) return;
     const border = group(g, 0.405, 0, 0.3);
     const badge = mesh(
@@ -871,7 +893,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
       lock.renderOrder = 3;
       lock.castShadow = false;
     }
-    if (!loans[i] && levels[i]) addFlames(border, owner, levels[i], i);
+    if (!loans[i] && levels[i]) addFlames(border, levels[i]);
   });
 }
 const dice = [-1, 1].map((k, i) => {
@@ -978,18 +1000,7 @@ export function interact(click) {
     cells.forEach(
       (g) => (g.position.y += ((g === hover ? 0.1 : 0) - g.position.y) * 0.23),
     );
-    for (const marker of markers)
-      for (const f of marker.flames || []) {
-        const { phase, level } = f.userData;
-        const t = now * 0.008 + phase;
-        const pulse = motionPreference.matches
-          ? 0
-          : 0.13 * Math.sin(t) + 0.08 * Math.cos(t * 2.4);
-        const h = (0.13 + level * 0.115) * (1 + pulse);
-        f.position.y = 0.02 + h * 0.45;
-        f.scale.set(0.12 + 0.056 * level, h, 1);
-        f.rotation.z = pulse * 0.85;
-      }
+    fireTime.value = motionPreference.matches ? 0 : now * 0.001;
     boats.forEach((g, i) => {
       g.rotation.z = 0.07 * Math.sin(now * 0.002 + i);
       g.position.y = 0.02 * Math.sin(now * 0.003 + i);
