@@ -1,4 +1,6 @@
 import {
+  defaultBudget,
+  validBudget,
   tiles,
   people,
   money,
@@ -238,4 +240,96 @@ export async function rescueAction(g, names, action, online) {
     case "cashOut":
       return sellDialog(g);
   }
+}
+
+export const budgetPicker = `<section class="budget">
+<label>${bi("सुरुवातीची रक्कम", "Starting budget per player")}<span class="amount">₹<input id="starting-cash" aria-label="Starting budget" value="${defaultBudget}" inputmode="numeric" autocomplete="off" required></span></label>
+<details><summary>${bi("प्रत्येकाची रक्कम बदला", "Customize by player")}</summary>
+<div class="budget-help"></div><div class="allocations"></div></details>
+<div class="budget-status" aria-live="polite"></div></section>`;
+
+function rupees(input) {
+  const digits = input.value
+    .trim()
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966));
+  return /^\d+$/.test(digits) ? Number(digits) : NaN;
+}
+export function readBudgets(root) {
+  const startingCash = rupees(root.querySelector("#starting-cash"));
+  return {
+    startingCash,
+    budgets: Array.from(root.querySelectorAll(".allocations input"), (input) =>
+      input.value.trim() ? rupees(input) : startingCash,
+    ),
+  };
+}
+export function setupBudgets(root, count, submit, host) {
+  const panel = root.querySelector(".budget");
+  const list = panel.querySelector(".allocations");
+  const status = panel.querySelector(".budget-status");
+  panel.querySelector(".budget-help").innerHTML = host
+    ? bi(
+        "पहिली जागा तुमची. इतर जागा प्रवेशाच्या क्रमाने.",
+        "You’re first. Guests follow in join order. Blank uses the shared budget.",
+      )
+    : bi(
+        "रिकाम्या जागी सर्वांसाठीची रक्कम लागू होईल.",
+        "Leave blank to use the shared budget.",
+      );
+  const names = root.querySelector("#nicknames");
+  function update() {
+    const { startingCash, budgets } = readBudgets(root);
+    const fields = list.querySelectorAll("input");
+    const nicknames = names?.querySelectorAll("input");
+    let custom = 0;
+    fields.forEach((input, i) => {
+      const name = host ? (i === 0 ? host : "") : nicknames[i]?.value.trim();
+      const bot = !host && i >= nicknames.length;
+      const caption = input.closest("label").querySelector(".budget-name");
+      caption.textContent = name || (bot ? "संगणक " : "खेळाडू ") + (i + 1);
+      input.placeholder = validBudget(startingCash) ? String(startingCash) : "";
+      input.setAttribute("aria-invalid", String(!validBudget(budgets[i])));
+      if (input.value.trim()) custom++;
+    });
+    const invalid = !validBudget(startingCash) || !budgets.every(validBudget);
+    panel
+      .querySelector("#starting-cash")
+      .setAttribute("aria-invalid", String(!validBudget(startingCash)));
+    submit.disabled = invalid;
+    status.classList.toggle("invalid", invalid);
+    status.innerHTML = invalid
+      ? bi(
+          "१ ते १२ अंकी धन पूर्णांक द्या.",
+          "Enter a positive whole rupee amount, up to 12 digits.",
+        )
+      : custom
+        ? bi(
+            custom +
+              " वैयक्तिक रकमा · एकूण " +
+              money(budgets.reduce((sum, v) => sum + v, 0)),
+            custom + " custom · Total starting cash",
+          )
+        : "";
+  }
+  function resize() {
+    const old = Array.from(
+      list.querySelectorAll("input"),
+      (input) => input.value,
+    );
+    list.innerHTML = Array.from(
+      { length: +count.value },
+      (_, i) =>
+        `<label><span><span class="budget-name"></span><small>Player ${i + 1}${host && i === 0 ? " · Host" : ""}</small></span><span class="amount">₹<input inputmode="numeric" autocomplete="off" aria-label="Player ${i + 1} budget"></span></label>`,
+    ).join("");
+    list
+      .querySelectorAll("input")
+      .forEach((input, i) => (input.value = old[i] ?? ""));
+    update();
+  }
+  count.addEventListener("change", resize);
+  panel.addEventListener("input", update);
+  names?.addEventListener("input", update);
+  root.querySelector("#human")?.addEventListener("change", update);
+  resize();
+  return update;
 }

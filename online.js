@@ -2,6 +2,9 @@ import {
   modePicker,
   setupMode,
   readLimit,
+  budgetPicker,
+  setupBudgets,
+  readBudgets,
   boardPicker,
   rescueChoices,
   rescueAction,
@@ -76,6 +79,7 @@ export async function online({ render, motion, results }) {
           `<option value="${n}" ${n === size ? "selected" : ""} ${n < min ? "disabled" : ""}>${n}</option>`,
       )
       .join("");
+  let validateBudget;
   async function join(path) {
     const buttons = lobby.querySelectorAll("button");
     buttons.forEach((b) => (b.disabled = true));
@@ -86,11 +90,13 @@ export async function online({ render, motion, results }) {
         capacity: Number($("#capacity").value),
         size: Number($("#board-size").value),
         roundLimit: readLimit(lobby),
+        ...(path === "create" ? readBudgets(lobby) : {}),
       });
       location.reload();
     } catch (e) {
       $("#lobby [role=alert]").textContent = e.message;
       buttons.forEach((b) => (b.disabled = false));
+      validateBudget();
     }
   }
   function enter() {
@@ -100,11 +106,18 @@ export async function online({ render, motion, results }) {
   <h2>${bi("नमस्कार, " + session.user, "Welcome, " + session.user)}</h2>
   <p>${bi("मित्राला कोड पाठवा", "Create a room and share its code")}</p>
   ${modePicker}${boardPicker(9)}<label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
+  ${budgetPicker}
   <button id="create" class="primary">${bi("खोली तयार करा", "Create room")}</button>
   <form><label>${bi("मित्राचा कोड", "Friend’s room code")}<input id="code" maxlength="32" autocapitalize="characters" spellcheck="false" required autocomplete="off" placeholder="XXXXXXXXXX"></label>
   <div role="alert"></div><button class="secondary">${bi("सामील व्हा", "Join room")}</button></form>
   <button id="logout">${icon(LogOut)} बाहेर पडा · Sign out</button>${solo}`;
     setupMode(lobby);
+    validateBudget = setupBudgets(
+      lobby,
+      $("#capacity"),
+      $("#create"),
+      session.user,
+    );
     $("#create").onclick = () => join("create");
     $("#lobby form").onsubmit = (e) => {
       e.preventDefault();

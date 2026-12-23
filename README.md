@@ -8,7 +8,7 @@ Open `/?solo` for offline play. Offline game data stays in local storage. Online
 
 ## Room size and Wi-Fi
 
-Choose a board from 4×4 through 12×12 and 2–10 total seats including the host. Board size stays fixed for that game. The 9×9 default keeps the original 32 spaces. Each size adds or removes one space per edge. All sizes keep four corners, two Chance spaces and two Treasure spaces. The 4×4 pairs Taj Hotel with Rani Baug, and Sea Link with Ghatkopar. On 5×5 and 6×6 each edge is one colour set. From 7×7 upward each edge has two sets. The host can edit Seats next to the occupancy count. Resizing only removes empty seats. The first roll waits for every seat. After play begins, adding a seat allows another guest to join with ₹15,000 without pausing for an empty seat. Each device needs a different account. A reload restores its seat.
+Choose a board from 4×4 through 12×12 and 2–10 total seats including the host. Board size stays fixed for that game. The 9×9 default keeps the original 32 spaces. Each size adds or removes one space per edge. All sizes keep four corners, two Chance spaces and two Treasure spaces. The 4×4 pairs Taj Hotel with Rani Baug, and Sea Link with Ghatkopar. On 5×5 and 6×6 each edge is one colour set. From 7×7 upward each edge has two sets. The host can edit Seats next to the occupancy count. Resizing only removes empty seats. The first roll waits for every seat. After play begins, adding a seat allows another guest to join with the room’s shared starting budget without pausing for an empty seat. Each device needs a different account. A reload restores its seat.
 
 For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm run lan` with the current Wi-Fi IP in place of the example address. The same process serves both `http://localhost:5173` and `http://192.168.0.102:4173`. Running independent development and production servers creates separate room registries. Plain HTTP on a LAN is for trusted test networks only. Use test passwords. Mobile camera and microphone require HTTPS.
 
@@ -17,6 +17,10 @@ For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm 
 Once all seats have connected, other players can continue while someone is offline. If an absent player needs to act, the server waits 60 seconds, then runs their turn with normal dice, bonus rolls, cards and rent. Rejoining restores control at the next unresolved decision. If all remaining players are offline the match pauses.
 
 Auto Pilot keeps ₹1,000 in reserve for purchases and upgrades. It pays rent in full, declines waiver requests and covers deficits with mortgages before bank sales. Trading requires both players online. Pending offers survive a short reconnect and expire without a transfer after the countdown. After five consecutive offline turns the host can choose **Remove** next to the guest’s name. Their properties return to the bank. Reconnecting resets the counter.
+
+## Starting cash
+
+Use **Starting budget per player** when creating a room or starting a new offline game. The default is ₹15,000. Enter a positive whole number with up to 12 digits. **Customize by player** lets you override individual amounts, including those of computer players. Blank fields follow the shared amount. Online, the host is player 1 and guests fill the other seats in join order. Changing capacity or reconnecting does not reset anyone’s cash.
 
 ## Rules and controls
 

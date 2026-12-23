@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   boardFor,
+  defaultBudget,
   rollDice,
   bonusLog,
   atRoundLimit,
@@ -19,10 +20,18 @@ import {
   saleLog,
 } from "./data.js";
 
-export function fresh(count = 2, size = 9, roundLimit = null) {
+export function fresh(
+  count = 2,
+  size = 9,
+  roundLimit = null,
+  startingCash = defaultBudget,
+) {
   const tiles = boardFor({ size });
   return {
-    players: Array.from({ length: count }, () => ({ cash: 15000, pos: 0 })),
+    players: Array.from({ length: count }, () => ({
+      cash: startingCash,
+      pos: 0,
+    })),
     size,
     roundLimit,
     owners: Array(tiles.length).fill(null),

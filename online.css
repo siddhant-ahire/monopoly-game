@@ -331,6 +331,13 @@ body.live #prompt > div {
   text-align: left;
   margin: 0;
 }
+#lobby > label.seats + label.seats {
+  margin-top: 12px;
+}
+#lobby > label.seats select {
+  min-width: 96px;
+  flex-shrink: 0;
+}
 .seats select {
   padding: 6px 12px;
   background: #e4f0ff;

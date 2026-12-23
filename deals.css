@@ -244,3 +244,93 @@
 .rescue-options button small {
   color: inherit;
 }
+.budget {
+  margin: 12px 0;
+  padding: 12px;
+  background: #eff6ff;
+  border-radius: 14px;
+  font-size: 16px;
+  text-align: left;
+}
+.budget label,
+#lobby .budget label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.budget label > span:first-child {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.budget .amount {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: white;
+  color: #1960b8;
+  border: 1px solid #c0d9f5;
+  border-radius: 10px;
+  padding: 7px 9px;
+  width: 43%;
+  flex-shrink: 0;
+  font: 700 16px Outfit;
+}
+.budget .amount:focus-within {
+  outline: 2px solid #357ae9;
+}
+.budget .amount:has([aria-invalid="true"]) {
+  border-color: #bb3737;
+}
+.budget .amount input,
+#lobby .budget .amount input {
+  font: inherit;
+  color: #123765;
+  border: 0;
+  padding: 0;
+  background: none;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  outline: 0;
+  text-align: right;
+}
+.budget summary {
+  margin-top: 10px;
+  border-top: 1px solid #d0e1f6;
+  padding-top: 9px;
+  color: #145eb5;
+  cursor: pointer;
+}
+.budget summary > span {
+  display: inline-block;
+  vertical-align: middle;
+}
+.budget summary small {
+  color: inherit;
+}
+.budget-help,
+.budget-status:not(:empty) {
+  margin-top: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.budget-status.invalid,
+.budget-status.invalid small {
+  color: #aa2c31;
+}
+.budget .allocations {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+}
+dialog:has(.budget) {
+  max-height: 92dvh;
+  overflow: auto;
+}
+dialog:has(.budget) footer button:disabled,
+#create:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

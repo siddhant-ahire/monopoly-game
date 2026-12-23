@@ -1,4 +1,10 @@
-import { sizes, seats, quickRounds } from "./data.js";
+import {
+  sizes,
+  seats,
+  quickRounds,
+  defaultBudget,
+  validBudget,
+} from "./data.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -223,6 +229,19 @@ export async function api(req, res, next) {
     if ((path === "create" || path === "resize") && !seats.includes(capacity))
       return error("Choose 2–10 players");
     if (path === "create") {
+      const {
+        startingCash = defaultBudget,
+        budgets = Array(capacity).fill(startingCash),
+      } = b;
+      if (
+        !validBudget(startingCash) ||
+        !Array.isArray(budgets) ||
+        budgets.length !== capacity ||
+        !budgets.every(validBudget)
+      )
+        return error(
+          "प्रत्येकाची सुरुवातीची रक्कम तपासा · Check each starting budget",
+        );
       const size = b.size ?? 9;
       const roundLimit = b.roundLimit ?? null;
       if (roundLimit !== null && !quickRounds.includes(roundLimit))
@@ -240,7 +259,9 @@ export async function api(req, res, next) {
         users: [user],
         streams: [null],
         absent: [],
-        game: fresh(1, size, roundLimit),
+        startingCash,
+        budgets,
+        game: fresh(1, size, roundLimit, budgets[0]),
         last: Date.now(),
         epoch: 0,
       });
@@ -278,7 +299,10 @@ export async function api(req, res, next) {
         );
       r.users.push(user);
       r.streams.push(null);
-      r.game.players.push({ cash: 15000, pos: 0 });
+      r.game.players.push({
+        cash: r.budgets[r.game.players.length] ?? r.startingCash,
+        pos: 0,
+      });
       r.game.humans = r.users.length;
       r.last = Date.now();
       broadcast(r);
@@ -302,6 +326,8 @@ export async function api(req, res, next) {
       }
       const conn = room.streams.splice(target, 1)[0];
       room.users.splice(target, 1);
+      // Keep remaining players and unfilled seats aligned after a departure.
+      room.budgets.splice(target, 1);
       room.absent.splice(target, 1);
       removeSeat(room.game, target, departing);
       room.epoch++;
@@ -317,6 +343,7 @@ export async function api(req, res, next) {
       if (room.game.over) return error("Match ended", 409);
       if (capacity < room.users.length)
         return error("Occupied seats cannot be removed", 409);
+      room.budgets.length = Math.min(room.budgets.length, capacity);
       room.capacity = capacity;
       broadcast(room);
       return reply({ capacity });

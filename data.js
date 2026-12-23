@@ -52,6 +52,9 @@ const original = `सुरुवात|Start|start
             : 1000 + group * 400 + (i % 4) * 100;
     return { mr, en, type, price, group, color: colors[group] };
   });
+export const defaultBudget = 15000;
+export const validBudget = (value) =>
+  Number.isSafeInteger(value) && value > 0 && value <= 999_999_999_999;
 export const sizes = [4, 5, 6, 7, 8, 9, 10, 11, 12];
 export const diceCount = (size = 9) => (size <= 6 ? 1 : 2);
 export const diceTotal = (dice) => dice.reduce((sum, v) => sum + v, 0);

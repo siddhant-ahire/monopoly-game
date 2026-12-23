@@ -2,6 +2,9 @@ import {
   modePicker,
   setupMode,
   readLimit,
+  budgetPicker,
+  setupBudgets,
+  readBudgets,
   boardPicker,
   offerDialog,
   confirmDeal,
@@ -11,6 +14,7 @@ import {
 } from "./deals";
 import {
   viewBoard,
+  defaultBudget,
   diceCount,
   diceTotal,
   rollDice,
@@ -206,6 +210,7 @@ function settings() {
       "</select></label><label>" +
       bi("मानवी खेळाडू", "Local human players") +
       '<select id="human"></select></label><div id="nicknames"></div>' +
+      budgetPicker +
       para(
         "नवीन खेळ सुरू केल्यास सध्याची प्रगती मिटेल.",
         "Starting over replaces this game.",
@@ -222,6 +227,7 @@ function settings() {
             ),
             +$("#board-size").value,
             readLimit(dialog),
+            readBudgets(dialog).budgets,
           ),
       ],
     ],
@@ -263,6 +269,7 @@ function settings() {
   };
   $("#total").onchange = fill;
   fill();
+  setupBudgets(dialog, $("#total"), dialog.querySelector("footer button"));
 }
 await Promise.all([
   document.fonts.load("800 40px Mukta", "मुंबई"),
@@ -301,6 +308,7 @@ function start(
   nicknames = [],
   size = 9,
   roundLimit = null,
+  budgets = [],
 ) {
   viewBoard({ size });
   notices.reset();
@@ -309,7 +317,11 @@ function start(
     roundLimit,
     players: names
       .slice(0, total)
-      .map((_, i) => ({ cash: 15000, pos: 0, nickname: nicknames[i] })),
+      .map((_, i) => ({
+        cash: budgets[i] ?? defaultBudget,
+        pos: 0,
+        nickname: nicknames[i],
+      })),
     owners: Array(tiles.length).fill(null),
     levels: Array(tiles.length).fill(0),
     logs: [],

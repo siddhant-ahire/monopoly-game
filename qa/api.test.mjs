@@ -86,6 +86,32 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await Promise.all([b.register(), c.register(), d.register()]);
     },
   );
+  await t.test(
+    "Starting budgets are assigned by the host, including new seats",
+    async () => {
+      for (const startingCash of [0, -5, 1.2, null, "500", 1000000000000])
+        await a.post("create", { startingCash }, 400);
+      for (const budgets of [[1], [2, -1], [1, 2, 3], [null, 1000], {}])
+        await a.post("create", { budgets }, 400);
+      const { code } = await a.post("create", {
+        capacity: 3,
+        startingCash: 9000,
+        budgets: [10000, 5000, 1000],
+      });
+      const stream = await a.events();
+      await b.post("join", { code, startingCash: 100000, budgets: [999999] });
+      await c.post("join", { code });
+      await a.post("resize", { code, capacity: 4 });
+      await d.post("join", { code });
+      const state = await stream("state", (s) => s.users.length === 4);
+      assert.deepEqual(
+        state.game.players.map((p) => p.cash),
+        [10000, 5000, 1000, 9000],
+      );
+      await a.post("leave", { code });
+      await stream("ended");
+    },
+  );
   let code, host, guest;
   await t.test(
     "Capacity, normalized code, duplicate join, full vs missing, host only resize",

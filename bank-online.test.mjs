@@ -31,7 +31,7 @@ await writeFile(
   treasure
     ? engine
         .replace("random = randomInt", "random = () => 0")
-        .replace("cash: 15000, pos: 0", "cash: 15000, pos: 9")
+        .replace("pos: 0,", "pos: 9,")
     : engine.replace("export function fresh(", "function original(") +
         `
 export function fresh(n){

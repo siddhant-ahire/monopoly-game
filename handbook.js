@@ -74,8 +74,8 @@ const lessons = [
     Trophy,
     "खेळाचे ध्येय",
     "How to win",
-    "प्रत्येकाला ₹१५,००० मिळतात. शेवटी उरलेला खेळाडू जिंकतो. क्लासिकमध्ये फेऱ्यांची मर्यादा नाही. क्विकमध्ये २०, ३०, ५० किंवा १०० फेऱ्यांनंतर कर्ज वजा करून सर्वाधिक संपत्ती असलेला खेळाडू जिंकतो.",
-    "Start with ₹15,000. Classic has no round limit. The last player wins. Quick ends after 20, 30, 50 or 100 rounds, or earlier if one player remains. Highest net worth wins, including upgrades and subtracting loans.",
+    "सुरुवातीची रक्कम प्रत्येकी ₹१५,००० आहे. खेळ सुरू करण्यापूर्वी सर्वांसाठी एकच किंवा प्रत्येकासाठी वेगळी रक्कम ठरवा. शेवटी उरलेला खेळाडू जिंकतो. क्लासिकमध्ये फेऱ्यांची मर्यादा नाही. क्विकमध्ये २०, ३०, ५० किंवा १०० फेऱ्यांनंतर कर्ज वजा करून सर्वाधिक संपत्ती असलेला खेळाडू जिंकतो.",
+    "Starting cash defaults to ₹15,000 each. Set a shared amount or individual budgets before play. Online, the host takes seat 1 and guests fill seats in join order. Classic has no round limit. The last player wins. Quick ends after 20, 30, 50 or 100 rounds, or earlier if one player remains. Highest net worth wins, including upgrades and subtracting loans.",
   ],
   [
     Users,

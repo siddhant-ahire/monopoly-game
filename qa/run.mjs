@@ -88,6 +88,7 @@ try {
     ({ server } = await import(join(temp, "server.mjs")));
     if (!server.listening) await once(server, "listening");
     env.TEST_URL = "http://127.0.0.1:" + server.address().port;
+    await run("Starting budget · shared and individual", "budget.test");
     await run(
       "Auto Pilot · offline guest pays rent and reconnects",
       "bank-online.test",
