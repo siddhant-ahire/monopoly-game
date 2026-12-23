@@ -3,6 +3,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY *.js *.css *.mjs index.html ./
+COPY promo/Mumbai-Tycoon-Marathi-* ./promo/
 RUN npm run build
 
 FROM node:22-alpine

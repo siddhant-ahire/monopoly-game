@@ -4,3 +4,6 @@
 !*.mjs
 !*.css
 !index.html
+!promo/
+promo/*
+!promo/Mumbai-Tycoon-Marathi-*

@@ -427,3 +427,96 @@ body.live #prompt > div {
   border-radius: 9px;
   font-size: 14px;
 }
+
+#lobby .promo-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  justify-content: flex-start;
+  margin: 0 0 18px;
+  padding: 16px 12px;
+  min-height: 86px;
+  background: linear-gradient(115deg, #08255a, #095bb5);
+  color: white;
+  text-align: left;
+  box-shadow: 0 4px 0 #092857;
+  font-size: clamp(16px, 1.3vw, 19px);
+}
+.promo-preview img {
+  position: absolute;
+  z-index: -1;
+  right: -10%;
+  width: 45%;
+  top: 50%;
+  transform: translateY(-51%) rotate(9deg);
+  mask-image: linear-gradient(to right, transparent, black 38%);
+}
+.promo-preview i {
+  display: grid;
+  place-items: center;
+  background: #ffda38;
+  color: #092857;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.promo-preview svg {
+  width: 20px;
+  fill: currentColor;
+  margin-left: 3px;
+}
+.promo-preview small {
+  margin-top: 4px;
+  color: #d4eeff;
+}
+.promo-viewer {
+  padding: 0;
+  border: 0;
+  width: min(92vw, 48dvh);
+  max-height: 96dvh;
+  background: #071b43;
+  box-shadow: 0 15px 60px #00163177;
+  overflow: hidden;
+}
+.promo-viewer::backdrop {
+  background: #021631cd;
+}
+.promo-viewer video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+}
+.promo-viewer button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #11345a;
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+.promo-viewer a {
+  position: absolute;
+  top: 50%;
+  width: 100%;
+  text-align: center;
+  padding: 16px;
+  background: #08255a;
+  color: white;
+}
+@media (max-height: 700px) {
+  #lobby .promo-preview {
+    min-height: 66px;
+    margin-bottom: 10px;
+    padding-block: 9px;
+  }
+  #lobby:has(.promo-preview) :is(h2, p, label) {
+    margin-block: 8px;
+  }
+}

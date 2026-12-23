@@ -1,3 +1,5 @@
+import promoVideo from "./promo/Mumbai-Tycoon-Marathi-72s.mp4?url";
+import promoCover from "./promo/Mumbai-Tycoon-Marathi-Cover.jpg?url";
 import { roomMusic } from "./music";
 import {
   modePicker,
@@ -14,11 +16,36 @@ import {
 import { offer, selectSale, loanDialog } from "./bank";
 import { callPanel } from "./call";
 import { money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
-import { createElement, Video, Users, KeyRound, LogOut } from "lucide";
+import { createElement, Play, X, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
 const $ = (s) => document.querySelector(s);
 const bi = (a, b) => `<span>${a}<small>${b}</small></span>`;
+function showPromo() {
+  const viewer = document.createElement("dialog");
+  viewer.className = "promo-viewer";
+  viewer.setAttribute("aria-label", "मुंबई व्यापार · Game trailer");
+  viewer.innerHTML = `<button aria-label="बंद करा · Close">${icon(X)}</button>
+    <video playsinline controls preload="none" poster="${promoCover}" src="${promoVideo}"></video>
+    <a hidden href="${promoVideo}">व्हिडिओ उघडा · Open video</a>`;
+  const video = viewer.querySelector("video");
+  video.onerror = () => {
+    viewer.querySelector("a").hidden = false;
+  };
+  viewer.onclick = (e) => {
+    if (e.target === viewer || e.target.closest("button")) viewer.close();
+  };
+  viewer.onclose = () => {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    viewer.remove();
+  };
+  document.body.append(viewer);
+  viewer.showModal();
+  // Keep native controls available if the device requires a second tap.
+  video.play().catch(() => {});
+}
 async function post(path, body = {}) {
   const response = await fetch("/api/" + path, {
     method: "POST",
@@ -49,12 +76,16 @@ export async function online({ render, motion, results }) {
     return;
   }
   const auth = (register) => {
-    lobby.innerHTML = `<div class="symbol">${icon(Video)}</div><h2>${bi("मित्रासोबत खेळा", "Play with a friend")}</h2>
+    lobby.innerHTML = `<button type="button" class="promo-preview" aria-haspopup="dialog">
+    <img src="${promoCover}" alt="">
+    <i>${icon(Play)}</i>${bi("खेळाची झलक पाहा", "Watch trailer · 1:12")}
+  </button><h2>${bi("मित्रासोबत खेळा", "Play with a friend")}</h2>
   <p>${bi("२ ते १० खेळाडू, एक खासगी खोली", "Private room for 2–10 players")}</p>
   <form><label>${bi("वापरकर्ता नाव", "Username")}<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="Siddhant"></label>
   <label>${bi("पासवर्ड", "Password")}<input name="password" required type="password" minlength="8" maxlength="128" autocomplete="${register ? "new" : "current"}-password" placeholder="8+ characters"></label>
   <div role="alert"></div><button class="primary">${icon(KeyRound)}${register ? bi("खाते तयार करा", "Create account") : bi("लॉग इन करा", "Sign in")}</button></form>
   <button class="switch">${register ? "लॉग इन करा · Sign in" : "नवीन खाते · Create account"}</button>${solo}`;
+    $(".promo-preview").onclick = showPromo;
     $(".switch").onclick = () => auth(!register);
     $("#lobby form").onsubmit = async (e) => {
       e.preventDefault();
