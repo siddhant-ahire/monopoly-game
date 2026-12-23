@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+const rescue = !!process.env.TEST_RESCUE;
 const treasure = !!process.env.TEST_TREASURE;
 const mortgage = !!process.env.TEST_LOAN;
 const tmp = await mkdtemp(tmpdir() + "/bank-match-");
@@ -23,6 +24,7 @@ export function fresh(n){
  g.players[0]={pos:26,cash:${mortgage ? 2700 : 700}}
  g.owners[1]=0;g.owners[2]=0;g.levels[2]=1
  g.phase='buy'
+ if(${rescue}){g.phase='rescue';g.players[0].cash=-1080}
  return g
 }`,
 );
@@ -57,6 +59,26 @@ try {
   );
   await guest.fill("#code", await host.innerText("#copy span"));
   await guest.click(".secondary");
+  if (rescue) {
+    async function offer() {
+      await host.click("[data-action=offer]:enabled");
+      await host.check('[data-side=give] input[value="1"]');
+      await host.fill('[aria-label="take cash"]', "600");
+      await host.click(".approve-deal");
+    }
+    await offer();
+    await guest.click("[data-action=reject]");
+    await offer();
+    await guest.click("[data-action=accept]");
+    await host.click("[data-action=mortgage]");
+    assert.equal(await host.locator('.loans input[value="1"]').count(), 0);
+    await host.check('.loans input[value="2"]');
+    await host.click(".approve-loan");
+    await guest.waitForSelector("#roll:enabled");
+    console.log("Rejected offer, partial trade and mortgage passed");
+    await browser.close();
+    process.exit(0);
+  }
   if (treasure) {
     await host.click("#roll:enabled");
     await Promise.all(

@@ -8,9 +8,18 @@ Open `/?solo` for offline play. Offline game data stays in local storage. Online
 
 ## Room size and Wi-Fi
 
-Choose 2, 3 or 4 total seats including the host. The host can edit Seats next to the occupancy count. Occupied seats cannot be removed. The first roll waits for every seat. After play begins, adding a seat allows another guest to join with ₹15,000 without pausing for an empty seat. Each device needs a different account. A reload restores its seat.
+Choose a board from 8×8 through 12×12 and 2–10 total seats including the host. Board size stays fixed for that game. The 9×9 default keeps the original 32 spaces. Each size adds or removes one space per edge. The host can edit Seats next to the occupancy count. Occupied seats cannot be removed. The first roll waits for every seat. After play begins, adding a seat allows another guest to join with ₹15,000 without pausing for an empty seat. Each device needs a different account. A reload restores its seat.
 
 For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm run lan` with the current Wi-Fi IP in place of the example address. The same process serves both `http://localhost:5173` and `http://192.168.0.102:4173`. Running independent development and production servers creates separate room registries. Plain HTTP on a LAN is for trusted test networks only. Use test passwords. Mobile camera and microphone require HTTPS.
+
+## Rules and controls
+
+- Select the game mode when creating a room or opening Settings in offline play. **Classic** is the default and has no round limit. **Quick** offers 20, 30, 50 or 100 rounds. The last remaining player wins in either mode. At the Quick limit, highest net worth wins and tied leaders share the win.
+- After an offline round limit, choose **Results → Continue in Classic** to carry balances, loans, upgrades and ownership into the next round. This also works with earlier saves that ended at round 20. Use the same browser profile and URL as the original offline match.
+- Roll two sixes to earn another roll after you resolve the current space. This also applies to the final turn of a Quick game.
+- Before rolling, choose **Trade** to exchange multiple deeds and rupees. Both sides must give something, with at least one deed in the trade. The recipient accepts or declines. The proposer may cancel. The offer freezes play until resolved. Mortgaged cards are excluded. Offline bots accept if they receive at least as much value as they give.
+- Choose **Sell assets** before rolling to sell to the bank. At zero cash, you can continue with property. When cash is negative, use **Sell to bank**, **Trade** for cash or **Mortgage**. Combine options until the deficit is covered or the last property is gone. A declined or cancelled offer returns to these choices. At zero or below, pledged cards may be sold with their loan payoff deducted. Elimination requires both nonpositive cash and no remaining property.
+- A complete colour set charges level 3 rent. A mortgaged deed counts toward ownership but earns no rent. The bonus affects rent only. Actual upgrades transfer with a traded deed, while sales to the bank clear the upgrades. The coloured flames and L1–L3 badges show effective rent levels.
 
 ## Two physical devices
 

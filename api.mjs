@@ -1,3 +1,4 @@
+import { sizes, seats, quickRounds } from "./data.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -191,12 +192,14 @@ export async function api(req, res, next) {
       return reply();
     }
     const capacity = b.capacity ?? 2;
-    if (
-      (path === "create" || path === "resize") &&
-      ![2, 3, 4].includes(capacity)
-    )
-      return error("Choose 2, 3 or 4 players");
+    if ((path === "create" || path === "resize") && !seats.includes(capacity))
+      return error("Choose 2–10 players");
     if (path === "create") {
+      const size = b.size ?? 9;
+      const roundLimit = b.roundLimit ?? null;
+      if (roundLimit !== null && !quickRounds.includes(roundLimit))
+        return error("Choose 20, 30, 50 or 100 rounds");
+      if (!sizes.includes(size)) return error("Choose board size 8–12");
       if (room) return error("You already have a room. Reload to resume.");
       let code;
       do {
@@ -207,7 +210,7 @@ export async function api(req, res, next) {
         capacity,
         users: [user],
         streams: [null],
-        game: fresh(1),
+        game: fresh(1, size, roundLimit),
         last: Date.now(),
         epoch: 0,
       });
@@ -238,9 +241,9 @@ export async function api(req, res, next) {
             "/" +
             r.capacity +
             "). " +
-            (r.capacity < 4
+            (r.capacity < 10
               ? "Ask the host to add a seat."
-              : "All four seats are taken."),
+              : "All ten seats are taken."),
           409,
         );
       r.users.push(user);

@@ -211,7 +211,7 @@ for (const waive of [true, false])
       );
     },
   );
-test("Bankruptcy releases loans and buildings, last survivor wins", () => {
+test("Selling a mortgaged building clears the shortfall and leaves the tenant in play", () => {
   const g = fresh();
   g.owners[2] = 1;
   g.owners[1] = 0;
@@ -220,11 +220,14 @@ test("Bankruptcy releases loans and buildings, last survivor wins", () => {
   g.players[0].cash = 239;
   land(2, g);
   play(g, "pay");
-  assert.deepEqual(
-    [g.players[0].out, g.owners[1], g.levels[1], g.loans[1], g.over],
-    [true, null, 0, 0, true],
-  );
+  assert.equal(g.phase, "rescue");
   reject(g, "roll");
+  play(g, "cashOut", [1]);
+  assert.deepEqual(
+    [g.players[0].cash, g.owners[1], g.levels[1], g.loans[1], g.turn],
+    [989, null, 0, 0, 1],
+  );
+  assert(!g.over && !g.players[0].out);
 });
 for (const count of [2, 3, 4])
   test(count + " players · 300 complete seeded matches", () => {
@@ -235,7 +238,7 @@ for (const count of [2, 3, 4])
           ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32) *
             n,
         );
-      const g = fresh(count);
+      const g = fresh(count, 9, 20);
       try {
         while (!g.over) {
           assert(g.rev < 500 && g.round <= 20 && !g.players[actor(g)].out);
@@ -248,6 +251,10 @@ for (const count of [2, 3, 4])
               due: "pay",
             }[g.phase],
             assets = [];
+          if (g.phase === "rescue") {
+            action = g.players[g.turn].cash === 0 ? "keep" : "cashOut";
+            assets = [g.owners.indexOf(g.turn)];
+          }
           if (g.phase === "roll" && rng(6) === 0) {
             const repay = loanAssets(g, true).filter(
               (n) => g.loans[n] <= g.players[g.turn].cash,
@@ -276,7 +283,9 @@ for (const count of [2, 3, 4])
           for (const [i, p] of g.players.entries()) {
             assert(p.pos >= 0 && p.pos < 32 && Number.isInteger(p.cash));
             assert(
-              p.cash >= 0 || p.out || (i === g.turn && g.phase === "card"),
+              p.cash >= 0 ||
+                p.out ||
+                (i === g.turn && ["card", "rescue"].includes(g.phase)),
             );
           }
           g.owners.forEach((o, n) => {
@@ -339,7 +348,7 @@ test("Card loss eliminates player only after acknowledgement, next rounds skip t
   assert.deepEqual([g.turn, g.round], [1, 2]);
 });
 test("Final round skips an eliminated last seat and stops", () => {
-  const g = fresh(4);
+  const g = fresh(4, 9, 20);
   g.round = 20;
   g.turn = 2;
   g.players[3].out = true;
@@ -347,14 +356,22 @@ test("Final round skips an eliminated last seat and stops", () => {
   assert.equal(g.phase, "end");
   assert.equal(g.round, 20);
 });
-test("Rent leaves exactly zero cash without eliminating the tenant", () => {
+test("Rent leaves zero cash but property protects the tenant", () => {
   const g = fresh();
   g.owners[2] = 1;
+  g.owners[1] = 0;
   g.players[0].cash = 240;
   land(2, g);
   play(g, "pay");
   assert.equal(g.players[0].cash, 0);
   assert(!g.players[0].out && !g.over);
+  assert.equal(g.phase, "rescue");
+  const sale = structuredClone(g);
+  play(sale, "cashOut", [1]);
+  assert.equal(sale.players[0].cash, 1100);
+  play(g, "keep");
+  assert.equal(g.turn, 1);
+  assert.equal(g.owners[1], 0);
 });
 test("Upgrade refused below cost and accepted with exact cash", () => {
   for (const cash of [599, 600]) {

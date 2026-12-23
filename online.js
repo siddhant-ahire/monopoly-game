@@ -1,6 +1,15 @@
+import {
+  modePicker,
+  setupMode,
+  readLimit,
+  boardPicker,
+  rescueChoices,
+  rescueAction,
+  dealSummary,
+} from "./deals";
 import { offer, selectSale, loanDialog } from "./bank";
 import { callPanel } from "./call";
-import { money, tiles } from "./data";
+import { money, tiles, viewBoard, seats, rentFor } from "./data";
 import { createElement, Video, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
@@ -37,7 +46,7 @@ export async function online({ render, motion, results }) {
   }
   const auth = (register) => {
     lobby.innerHTML = `<div class="symbol">${icon(Video)}</div><h2>${bi("मित्रासोबत खेळा", "Play with a friend")}</h2>
-  <p>${bi("२ ते ४ खेळाडू, एक खासगी खोली", "Private room for 2–4 players")}</p>
+  <p>${bi("२ ते १० खेळाडू, एक खासगी खोली", "Private room for 2–10 players")}</p>
   <form><label>${bi("वापरकर्ता नाव", "Username")}<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="Siddhant"></label>
   <label>${bi("पासवर्ड", "Password")}<input name="password" required type="password" minlength="8" maxlength="128" autocomplete="${register ? "new" : "current"}-password" placeholder="8+ characters"></label>
   <div role="alert"></div><button class="primary">${icon(KeyRound)}${register ? bi("खाते तयार करा", "Create account") : bi("लॉग इन करा", "Sign in")}</button></form>
@@ -61,7 +70,7 @@ export async function online({ render, motion, results }) {
     };
   };
   const options = (size, min = 2) =>
-    [2, 3, 4]
+    seats
       .map(
         (n) =>
           `<option value="${n}" ${n === size ? "selected" : ""} ${n < min ? "disabled" : ""}>${n}</option>`,
@@ -75,6 +84,8 @@ export async function online({ render, motion, results }) {
       await post(path, {
         code: $("#code").value,
         capacity: Number($("#capacity").value),
+        size: Number($("#board-size").value),
+        roundLimit: readLimit(lobby),
       });
       location.reload();
     } catch (e) {
@@ -88,11 +99,12 @@ export async function online({ render, motion, results }) {
     lobby.innerHTML = `<div class="symbol">${icon(Users)}</div>
   <h2>${bi("नमस्कार, " + session.user, "Welcome, " + session.user)}</h2>
   <p>${bi("मित्राला कोड पाठवा", "Create a room and share its code")}</p>
-  <label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
+  ${modePicker}${boardPicker(9)}<label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
   <button id="create" class="primary">${bi("खोली तयार करा", "Create room")}</button>
   <form><label>${bi("मित्राचा कोड", "Friend’s room code")}<input id="code" maxlength="32" autocapitalize="characters" spellcheck="false" required autocomplete="off" placeholder="XXXXXXXXXX"></label>
   <div role="alert"></div><button class="secondary">${bi("सामील व्हा", "Join room")}</button></form>
   <button id="logout">${icon(LogOut)} बाहेर पडा · Sign out</button>${solo}`;
+    setupMode(lobby);
     $("#create").onclick = () => join("create");
     $("#lobby form").onsubmit = (e) => {
       e.preventDefault();
@@ -155,7 +167,13 @@ export async function online({ render, motion, results }) {
       $("#occupancy").innerHTML =
         bi(
           "खेळाडू " + users.length + " / " + capacity,
-          users.length + " of " + capacity + " joined",
+          users.length +
+            " of " +
+            capacity +
+            " joined · " +
+            game.size +
+            " × " +
+            game.size,
         ) +
         (seat === 0 && !game.over
           ? `<label>${bi("मर्यादा", "Seats")}<select id="resize" aria-label="Change room capacity">${options(capacity, users.length)}</select></label>`
@@ -194,15 +212,22 @@ export async function online({ render, motion, results }) {
     function draw() {
       if (!latest || closed || animating) return;
       const { game: g, seat, users, online } = latest;
+      viewBoard(g);
       const i = g.turn,
         n = g.players[i].pos,
         t = tiles[n],
         phase = g.phase;
       const owner = users[g.owners[n]],
-        due = money(t.price * 0.2 * 2 ** g.levels[n]);
+        due = money(rentFor(g, n));
       const active = phase === "request" ? g.owners[n] : i;
+      const missing = online.findIndex((v, k) => !v && !g.players[k].out);
       const bankAction =
-        phase === "roll" && seat === i && !paused && !g.over
+        phase === "roll" &&
+        seat === i &&
+        !paused &&
+        !g.over &&
+        missing < 0 &&
+        (g.rev || users.length === latest.capacity)
           ? (action, assets) => {
               if (latest.game.rev === g.rev && latest.seat === seat)
                 act(action, assets);
@@ -213,7 +238,6 @@ export async function online({ render, motion, results }) {
       roll.disabled = true;
       prompt.hidden = true;
       prompt.innerHTML = "";
-      const missing = online.findIndex((v, k) => !v && !g.players[k].out);
       if (
         !g.over &&
         (paused || missing !== -1 || (!g.rev && users.length < latest.capacity))
@@ -231,13 +255,62 @@ export async function online({ render, motion, results }) {
         roll.onclick = results;
         return;
       }
+      if (g.players[seat].out) {
+        roll.innerHTML = bi(
+          "पैसे व मालमत्ता संपली · तुम्ही बाद",
+          "No cash or property left · Spectating",
+        );
+        return;
+      }
+      if (phase === "trade") {
+        const d = g.deal;
+        roll.hidden = true;
+        prompt.hidden = false;
+        prompt.innerHTML =
+          bi(
+            "व्यवहार · " + users[d.to] + " यांचा निर्णय",
+            "Trade · Waiting for " + users[d.to],
+          ) +
+          dealSummary(g, d, users) +
+          (seat === d.to
+            ? '<footer><button data-action="accept">' +
+              bi("मान्य", "Accept") +
+              '</button><button data-action="reject">' +
+              bi("नकार", "Decline") +
+              "</button></footer>"
+            : seat === i
+              ? '<footer><button data-action="cancel">' +
+                bi("रद्द करा", "Cancel offer") +
+                "</button></footer>"
+              : "");
+        prompt
+          .querySelectorAll("button")
+          .forEach((btn) => (btn.onclick = () => act(btn.dataset.action)));
+        return;
+      }
       if (active !== seat) {
         roll.innerHTML = bi(
           users[active] + " चा डाव",
           phase === "request"
             ? "Considering rent waiver"
-            : "Waiting for " + users[active],
+            : "Waiting for " +
+                users[active] +
+                (g.bonus && phase === "roll" ? " · Bonus roll" : ""),
         );
+        return;
+      }
+      if (phase === "rescue") {
+        roll.hidden = true;
+        prompt.hidden = false;
+        prompt.innerHTML = rescueChoices(g);
+        prompt.querySelectorAll("[data-action]").forEach((btn) => {
+          btn.onclick = async () => {
+            const action = btn.dataset.action;
+            const assets = await rescueAction(g, users, action);
+            if (assets && g.rev === latest?.game?.rev && seat === latest.seat)
+              act(action, assets);
+          };
+        });
         return;
       }
       if (phase === "roll") {
@@ -311,8 +384,13 @@ export async function online({ render, motion, results }) {
           (phase === "due" ? "विनंती नाकारली · " : "") + "भाडे " + due,
           (phase === "due" ? "Declined · " : "") + "Pay " + owner,
         );
-        if (g.players[i].cash < t.price * 0.2 * 2 ** g.levels[n])
-          text += bi("भरल्यास बाद व्हाल", "Payment eliminates you");
+        if (g.players[i].cash < rentFor(g, n))
+          text += g.owners.includes(i)
+            ? bi(
+                "उरलेल्या रकमेसाठी विक्री, व्यवहार किंवा तारण निवडा",
+                "After payment, sell, trade or mortgage assets",
+              )
+            : bi("भरल्यास बाद व्हाल", "Payment eliminates you");
         actions = [["pay", bi(owner + " ला द्या", "Pay " + due)]];
         if (phase === "rent")
           actions.push(["ask", bi("भाडेमाफी मागा", "Ask to waive")]);

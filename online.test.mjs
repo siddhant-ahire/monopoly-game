@@ -208,14 +208,36 @@ try {
     fullPage: true,
   });
   assert(await b.isDisabled("#roll"));
-  await a.click("#roll");
-  await a.waitForFunction(
-    () =>
-      document.querySelector("#prompt button") ||
-      document.querySelector("#roll")?.textContent.includes("Waiting for"),
-  );
-  if (await a.locator("#prompt button").count())
-    await a.locator("#prompt button").first().click();
+  async function finishRoll(page) {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await page.waitForSelector("#roll:enabled");
+      await page.click("#roll");
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#prompt button") ||
+          document
+            .querySelector("#roll")
+            ?.textContent.includes("Waiting for") ||
+          document
+            .querySelector("#roll:enabled")
+            ?.textContent.includes("Roll again"),
+      );
+      if (await page.locator("#prompt button").count())
+        await page.locator("#prompt button").first().click();
+      await page.waitForFunction(
+        () =>
+          document
+            .querySelector("#roll")
+            ?.textContent.includes("Waiting for") ||
+          document
+            .querySelector("#roll:enabled")
+            ?.textContent.includes("Roll again"),
+      );
+      if ((await page.innerText("#roll")).includes("Waiting for")) return;
+    }
+    throw Error("Unexpected roll chain");
+  }
+  await finishRoll(a);
   await b.waitForSelector("#roll:enabled");
   await a.waitForFunction(() =>
     document.querySelector("#roll")?.textContent.includes("Waiting for"),
@@ -282,17 +304,7 @@ try {
     path: (process.env.SHOTS || "/tmp") + "/room-four.png",
   });
   console.log("4 connected and host video received on 3 peers");
-  for (const page of [b, c, d]) {
-    await page.waitForSelector("#roll:enabled");
-    await page.click("#roll");
-    await page.waitForFunction(
-      () =>
-        document.querySelector("#prompt button") ||
-        document.querySelector("#roll")?.textContent.includes("Waiting for"),
-    );
-    if (await page.locator("#prompt button").count())
-      await page.locator("#prompt button").first().click();
-  }
+  for (const page of [b, c, d]) await finishRoll(page);
   await a.waitForSelector("#roll:enabled");
   console.log("4 player cycle verified");
   b.once("dialog", (dialog) => dialog.accept());

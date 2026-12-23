@@ -1,0 +1,240 @@
+import {
+  tiles,
+  people,
+  money,
+  debt,
+  holdings,
+  validDeal,
+  saleValue,
+  propertyValue,
+  rentLevel,
+  sizes,
+  quickRounds,
+} from "./data";
+import "./deals.css";
+import { loanDialog } from "./bank";
+const bi = (m, e) => `<span>${m}<small>${e}</small></span>`;
+export const boardPicker = (size) =>
+  `<label class="seats">${bi("पटाचा आकार", "Board size")}<select id="board-size" aria-label="Board size">${sizes.map((n) => `<option value="${n}" ${n === size ? "selected" : ""}>${n} × ${n}</option>`).join("")}</select></label>`;
+function promptDialog(title, ok, back, content, setup) {
+  const d = document.createElement("dialog");
+  d.className = "deal-dialog";
+  d.innerHTML = `<h2>${title}</h2><form><div class="deal-body">${content}</div>
+ <footer><button type="submit" class="approve-deal">${ok}</button>${back ? `<button type="button" class="cancel-deal">${back}</button>` : ""}</footer></form>`;
+  document.body.append(d);
+  return new Promise((resolve) => {
+    let result = null;
+    const submit = d.querySelector("button[type=submit]");
+    const read = setup(d, submit);
+    d.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      if (submit.disabled) return;
+      result = read();
+      if (result) d.close();
+    };
+    if (back) d.querySelector(".cancel-deal").onclick = () => d.close();
+    else d.oncancel = (e) => e.preventDefault();
+    d.onclose = () => {
+      d.remove();
+      resolve(result);
+    };
+    d.showModal();
+  });
+}
+function deeds(g, i, cards, selling = false) {
+  return `<div class="deal-cards">${
+    cards
+      .map((n) => {
+        const t = tiles[n];
+        return `<label style="--band:${t.color}"><input type="checkbox" value="${n}">${bi(t.mr, t.en)}<b>${money(selling ? saleValue(g, n) : propertyValue(g, n))} · L${rentLevel(g, n)}</b>${debt(g, n) ? bi("कर्ज वजा", "After loan payoff") : ""}</label>`;
+      })
+      .join("") || bi("उपलब्ध कार्ड नाही", "No available cards")
+  }</div>`;
+}
+const selected = (box) =>
+  Array.from(box.querySelectorAll("input:checked"), (input) => +input.value);
+export function sellDialog(g) {
+  const i = g.turn,
+    p = g.players[i],
+    cards = holdings(g, i, p.cash <= 0);
+  return promptDialog(
+    bi("बँकेला विक्री", "Sell to bank"),
+    bi("विका", "Confirm sale"),
+    bi("रद्द करा", "Cancel"),
+    `${bi("शिल्लक " + money(p.cash), "Choose cards to sell.")}
+ ${deeds(g, i, cards, true)}<output></output>`,
+    (d, submit) => {
+      const update = () => {
+        const list = selected(d);
+        const sum = list.reduce((v, n) => v + saleValue(g, n), 0);
+        d.querySelector("output").innerHTML = bi(
+          "विक्रीनंतर " + money(p.cash + sum),
+          "After sale · +" + money(sum),
+        );
+        submit.disabled = !list.length;
+      };
+      d.onchange = update;
+      update();
+      return () => selected(d);
+    },
+  );
+}
+export function offerDialog(g, names) {
+  const i = g.turn;
+  const side = (
+    j,
+    kind,
+  ) => `<fieldset data-side="${kind}" style="--player:${people[j]}">
+ <legend>${bi((kind === "give" ? "तुम्ही द्याल" : "तुम्हाला मिळेल") + " · " + names[j], kind === "give" ? "You give" : "You receive")}</legend>
+ <label class="deal-price">${bi("रोख · " + money(g.players[j].cash), "Cash available")}<input aria-label="${kind} cash" type="number" min="0" max="${Math.max(0, g.players[j].cash)}" ${g.players[j].cash <= 0 ? "disabled" : ""} step="1" inputmode="numeric" placeholder="₹ 0"></label>
+ ${deeds(g, j, holdings(g, j))}</fieldset>`;
+  return promptDialog(
+    bi("व्यवहार", "Make a trade"),
+    bi("प्रस्ताव पाठवा", "Send offer"),
+    bi("रद्द करा", "Cancel"),
+    `<label class="deal-price">${bi("व्यवहार कोणाशी?", "Trade with")}<select id="trade-to">${g.players.map((p, j) => (j === i || p.out ? "" : `<option value="${j}">${names[j]}</option>`)).join("")}</select></label>
+ <div class="deal-sides">${side(i, "give")}<div id="trade-request"></div></div>
+ <output></output>`,
+    (d, submit) => {
+      const to = d.querySelector("select");
+      const readSide = (kind) => {
+        const box = d.querySelector("[data-side=" + kind + "]");
+        return {
+          cash: Number(box.querySelector("input[type=number]").value),
+          cards: selected(box),
+        };
+      };
+      const read = () => ({
+        to: +to.value,
+        give: readSide("give"),
+        take: readSide("take"),
+      });
+      const update = () => {
+        const deal = read();
+        submit.disabled = !validDeal(g, deal);
+        d.querySelector("output").innerHTML = submit.disabled
+          ? g.players[i].cash < 0
+            ? bi(
+                "तारण नसलेले कार्ड द्या आणि रोख रक्कम मागा.",
+                "Offer an unmortgaged card and request cash within the other player's balance.",
+              )
+            : bi(
+                "दोन्ही बाजू निवडा · तारण कार्ड वगळले",
+                "Include at least one card. Mortgaged cards are excluded.",
+              )
+          : bi(
+              "तुमची नवीन शिल्लक " +
+                money(g.players[i].cash - deal.give.cash + deal.take.cash),
+              "Your balance after trade",
+            );
+      };
+      to.onchange = () => {
+        d.querySelector("#trade-request").innerHTML = side(+to.value, "take");
+        update();
+      };
+      d.oninput = update;
+      to.onchange();
+      return read;
+    },
+  );
+}
+export function dealSummary(g, d, names) {
+  return [
+    [g.turn, d.give],
+    [d.to, d.take],
+  ]
+    .map(
+      ([i, side]) =>
+        `<section class="deal-review" style="--player:${people[i]}">${bi(names[i] + " देणार", names[i] + " gives")}<b>${money(side.cash)}</b>${side.cards.map((n) => `<div>${bi(tiles[n].mr, tiles[n].en)}<b>L${g.levels[n]} · ${money(propertyValue(g, n))}</b></div>`).join("")}</section>`,
+    )
+    .join("");
+}
+export function confirmDeal(g, d, names) {
+  return promptDialog(
+    bi(names[d.to] + " · प्रस्ताव", "Review offer"),
+    bi("मान्य", "Accept"),
+    bi("नकार", "Decline"),
+    dealSummary(g, d, names),
+    () => () => true,
+  );
+}
+
+export const modePicker = `<section class="mode-picker">
+<label class="seats">${bi("खेळाचा प्रकार", "Game mode")}
+<select id="game-mode" aria-label="Game mode">
+<option value="classic">क्लासिक · Classic</option>
+<option value="quick">क्विक · Quick</option>
+</select></label>
+<label class="seats" hidden>${bi("एकूण फेऱ्या", "Round limit")}
+<select id="round-limit" aria-label="Round limit">${quickRounds.map((n) => "<option>" + n + "</option>").join("")}</select></label>
+<div class="mode-hint"></div></section>`;
+export function setupMode(root) {
+  const mode = root.querySelector("#game-mode"),
+    limit = root.querySelector("#round-limit");
+  function update() {
+    const quick = mode.value === "quick";
+    limit.closest("label").hidden = !quick;
+    limit.disabled = !quick;
+    root.querySelector(".mode-hint").innerHTML = quick
+      ? bi(
+          "शेवटी सर्वाधिक संपत्ती असलेला खेळाडू जिंकतो.",
+          "Highest net worth wins at the round limit.",
+        )
+      : bi("फेऱ्यांची मर्यादा नाही.", "Play until one player remains.");
+  }
+  mode.onchange = update;
+  update();
+}
+export function readLimit(root) {
+  return root.querySelector("#game-mode").value === "quick"
+    ? Number(root.querySelector("#round-limit").value)
+    : null;
+}
+
+export function rescueChoices(g) {
+  const i = g.turn,
+    cash = g.players[i].cash,
+    free = holdings(g, i).length > 0;
+  const buyer = g.players.some(
+    (p, j) => j !== i && !p.out && (cash === 0 || p.cash > 0),
+  );
+  const option = (action, m, e, enabled = true) =>
+    `<button type="button" data-action="${action}" ${enabled ? "" : "disabled"}>${bi(m, e)}</button>`;
+  return `<section class="rescue-options">
+ <strong>${cash < 0 ? bi(money(-cash) + " कमी", "Cover your shortfall") : bi("शिल्लक ₹०", "Zero balance")}</strong>
+ ${option("cashOut", "बँकेला विका", "Sell to bank")}
+ ${option("offer", "खेळाडूशी व्यवहार करा", "Trade", free && buyer)}
+ ${option("mortgage", "तारण ठेवून कर्ज घ्या", "Mortgage", free)}
+ ${!free ? bi("सर्व मालमत्ता तारण आहेत. विक्रीतून कर्ज वजा होईल.", "All properties are mortgaged. Sales deduct outstanding loans.") : !buyer ? bi("व्यवहारासाठी खरेदीदार उपलब्ध नाही.", "No eligible buyer available.") : ""}
+ ${cash === 0 ? option("keep", "पुढे जा", "Keep playing") : ""}</section>`;
+}
+export function rescueDialog(g) {
+  const d = document.createElement("dialog");
+  d.className = "rescue-dialog";
+  d.innerHTML = rescueChoices(g);
+  document.body.append(d);
+  return new Promise((resolve) => {
+    d.oncancel = (e) => e.preventDefault();
+    d.onclick = (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (btn && !btn.disabled) d.close(btn.dataset.action);
+    };
+    d.onclose = () => {
+      d.remove();
+      resolve(d.returnValue);
+    };
+    d.showModal();
+  });
+}
+export async function rescueAction(g, names, action) {
+  switch (action) {
+    case "keep":
+      return [];
+    case "offer":
+      return offerDialog(g, names);
+    case "mortgage":
+      return (await loanDialog(g, false, true))?.assets;
+    case "cashOut":
+      return sellDialog(g);
+  }
+}

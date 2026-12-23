@@ -8,7 +8,7 @@ export const colors = [
   "#32be71",
   "#5560da",
 ];
-export const tiles = `सुरुवात|Start|start
+const original = `सुरुवात|Start|start
 कुलाबा|Colaba|house
 ताज हॉटेल|Taj Hotel|taj
 संधी|Chance|chance
@@ -52,8 +52,81 @@ export const tiles = `सुरुवात|Start|start
             : 1000 + group * 400 + (i % 4) * 100;
     return { mr, en, type, price, group, color: colors[group] };
   });
+export const sizes = [8, 9, 10, 11, 12];
+export const seats = Array.from({ length: 9 }, (_, i) => i + 2);
+const additions = [
+  [
+    "वरळी|Worli|tower",
+    "हाजी अली|Haji Ali|temple",
+    "महालक्ष्मी|Mahalaxmi|train",
+  ],
+  ["परळ|Parel|tower", "शिवडी|Sewri|fort", "वडाळा|Wadala|house"],
+  [
+    "खार|Khar|house",
+    "सांताक्रूझ|Santacruz|tower",
+    "गोरेगाव पूर्व|Goregaon East|park",
+  ],
+  ["कुर्ला|Kurla|train", "माटुंगा|Matunga|house", "मुलुंड|Mulund|tower"],
+];
+function makeBoard(size) {
+  const edge = size - 1;
+  return additions.flatMap((extra, side) => {
+    const row = original.slice(side * 8, side * 8 + 8);
+    if (size === 8) row.splice(7, 1);
+    for (const text of extra.slice(0, Math.max(0, size - 9))) {
+      const [mr, en, type] = text.split("|");
+      row.splice(4, 0, { mr, en, type });
+    }
+    return row.map((t, j) => {
+      const group = side * 2 + Number(j >= Math.ceil(edge / 2));
+      const price =
+        t.price === 0
+          ? 0
+          : t.type === "train"
+            ? 2000
+            : 1000 + 100 * (side * edge + j);
+      return { ...t, price, group, color: colors[group] };
+    });
+  });
+}
+const boards = new Map(sizes.map((size) => [size, makeBoard(size)]));
+export function boardFor(g) {
+  return boards.get(g.size ?? 9);
+}
+// Browser view only. Server calculations always resolve the room's own board.
+export let tiles = boards.get(9);
+export function viewBoard(g) {
+  tiles = boardFor(g);
+}
+export function completeSet(g, n) {
+  const owner = g.owners[n],
+    board = boardFor(g);
+  return (
+    owner != null &&
+    board.every(
+      (t, j) => !t.price || t.group !== board[n].group || g.owners[j] === owner,
+    )
+  );
+}
+export function rentLevel(g, n) {
+  return completeSet(g, n) ? 3 : g.levels[n];
+}
+export function rentFor(g, n) {
+  return debt(g, n) ? 0 : (boardFor(g)[n].price / 5) * 2 ** rentLevel(g, n);
+}
 export const money = (n) => "₹" + n.toLocaleString("en-IN");
-export const people = ["#ee4846", "#287efa", "#16b578", "#ffad12"];
+export const people = [
+  "#ee4846",
+  "#287efa",
+  "#16b578",
+  "#ffad12",
+  "#8547ce",
+  "#ed4b9b",
+  "#009cb4",
+  "#9b582e",
+  "#738b0c",
+  "#394862",
+];
 
 export const decks = [
   [
@@ -71,8 +144,10 @@ export const decks = [
 ];
 
 // The bank uses the same valuation as the player's net worth.
-export const propertyValue = (g, n) => tiles[n].price * (1 + g.levels[n] / 2);
+export const propertyValue = (g, n) =>
+  boardFor(g)[n].price * (1 + g.levels[n] / 2);
 export function funding(g) {
+  const tiles = boardFor(g);
   const p = g.players[g.turn],
     price = tiles[p.pos].price;
   const assets = g.owners.flatMap((owner, n) =>
@@ -87,7 +162,7 @@ export function sellToBank(g, selection) {
   if (
     !Array.isArray(selection) ||
     !selection.length ||
-    selection.length > tiles.length ||
+    selection.length > g.owners.length ||
     new Set(selection).size !== selection.length
   )
     return 0;
@@ -108,7 +183,7 @@ export function sellToBank(g, selection) {
   p.cash += credit;
   return credit;
 }
-export function saleLog(selection, credit, mr, en) {
+export function saleLog(selection, credit, mr, en, tiles = boards.get(9)) {
   return [
     mr +
       " · बँकेला विकले · " +
@@ -136,6 +211,7 @@ export function netWorth(g, i) {
   );
 }
 export function loanAssets(g, repay = false) {
+  const tiles = boardFor(g);
   return g.owners.flatMap((owner, n) =>
     owner === g.turn && tiles[n].price && Boolean(debt(g, n)) === repay
       ? [n]
@@ -143,7 +219,8 @@ export function loanAssets(g, repay = false) {
   );
 }
 export function transactLoan(g, action, selection, purchasing = false) {
-  const player = g.players[g.turn],
+  const tiles = boardFor(g),
+    player = g.players[g.turn],
     repay = action === "repay";
   if (
     g.over ||
@@ -151,7 +228,7 @@ export function transactLoan(g, action, selection, purchasing = false) {
     (!repay && action !== "mortgage") ||
     !Array.isArray(selection) ||
     !selection.length ||
-    selection.length > tiles.length ||
+    selection.length > g.owners.length ||
     new Set(selection).size !== selection.length
   )
     return 0;
@@ -172,7 +249,14 @@ export function transactLoan(g, action, selection, purchasing = false) {
   player.cash += repay ? -amount : amount;
   return amount;
 }
-export function loanLog(action, selection, amount, mr, en) {
+export function loanLog(
+  action,
+  selection,
+  amount,
+  mr,
+  en,
+  tiles = boards.get(9),
+) {
   const repay = action === "repay";
   return [
     mr +
@@ -186,4 +270,94 @@ export function loanLog(action, selection, amount, mr, en) {
       " · " +
       selection.map((n) => tiles[n].en).join(", "),
   ];
+}
+
+export function holdings(g, i, pledged = false) {
+  return g.owners.flatMap((o, n) =>
+    o === i && (pledged || !debt(g, n)) ? [n] : [],
+  );
+}
+export const saleValue = (g, n) => propertyValue(g, n) - debt(g, n);
+export function cashOut(g, ids) {
+  const p = g.players[g.turn],
+    eligible = holdings(g, g.turn, p.cash <= 0);
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > eligible.length ||
+    new Set(ids).size !== ids.length ||
+    !ids.every((n) => eligible.includes(n))
+  )
+    return 0;
+  const credit = ids.reduce((sum, n) => sum + saleValue(g, n), 0);
+  for (const n of ids) {
+    g.owners[n] = null;
+    g.levels[n] = 0;
+    if (g.loans) g.loans[n] = 0;
+  }
+  p.cash += credit;
+  return credit;
+}
+export function validDeal(g, d) {
+  if (
+    !d ||
+    !Number.isInteger(d.to) ||
+    d.to === g.turn ||
+    !g.players[d.to] ||
+    g.players[d.to].out ||
+    g.players[g.turn].out ||
+    g.over
+  )
+    return false;
+  function valid(i, side) {
+    if (
+      !side ||
+      !Number.isSafeInteger(side.cash) ||
+      side.cash < 0 ||
+      side.cash > Math.max(0, g.players[i].cash) ||
+      !Array.isArray(side.cards) ||
+      side.cards.length > g.owners.length
+    )
+      return false;
+    const own = holdings(g, i);
+    return (
+      (side.cash > 0 || side.cards.length > 0) &&
+      new Set(side.cards).size === side.cards.length &&
+      side.cards.every((n) => own.includes(n))
+    );
+  }
+  return (
+    valid(g.turn, d.give) &&
+    valid(d.to, d.take) &&
+    (g.players[g.turn].cash >= 0 || d.take.cash > 0) &&
+    d.give.cards.length + d.take.cards.length > 0
+  );
+}
+export function exchange(g, d) {
+  if (!validDeal(g, d)) return false;
+  const difference = d.give.cash - d.take.cash;
+  g.players[g.turn].cash -= difference;
+  g.players[d.to].cash += difference;
+  for (const n of d.give.cards) g.owners[n] = d.to;
+  for (const n of d.take.cards) g.owners[n] = g.turn;
+  return true;
+}
+export function tradeText(g, d, names) {
+  const board = boardFor(g);
+  return ["mr", "en"].map((lang) => {
+    const part = (i, side) =>
+      names[i] +
+      " · " +
+      [
+        ...side.cards.map((n) => board[n][lang]),
+        ...(side.cash ? [money(side.cash)] : []),
+      ].join(" + ");
+    return part(g.turn, d.give) + " ⇄ " + part(d.to, d.take);
+  });
+}
+
+// null is an unlimited Classic match. Quick games end only at a round boundary.
+export const quickRounds = [20, 30, 50, 100];
+export function atRoundLimit(game) {
+  return game.roundLimit != null && game.round >= game.roundLimit;
 }

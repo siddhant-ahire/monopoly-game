@@ -22,6 +22,20 @@ export function transactions(before, after, game) {
   const i = before.turn;
   const balance = after.cash[i];
   const from = before.cash[i];
+  if (game.transfer && before.owners.some((o, n) => o !== after.owners[n])) {
+    const { to, give, take } = game.transfer;
+    return [
+      {
+        kind: "trade",
+        assets: [...give.cards, ...take.cards],
+        rows: [i, to].map((j) => ({
+          i: j,
+          from: before.cash[j],
+          to: after.cash[j],
+        })),
+      },
+    ];
+  }
   if (from === balance) return [];
   const n = game.players[i].pos;
   const entry = (kind, assets = [], old = from) => ({
@@ -35,7 +49,7 @@ export function transactions(before, after, game) {
     rent.rows.push({ i: peer, from: before.cash[peer], to: after.cash[peer] });
     return [rent];
   }
-  if (game.players[i].out) return [entry("police")];
+
   const changed = (key) =>
     after[key].flatMap((v, j) => (v !== before[key][j] ? [j] : []));
   const deeds = changed("owners");

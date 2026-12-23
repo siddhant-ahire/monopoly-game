@@ -13,7 +13,7 @@ for (const phase of [
   test(
     "Final active seat leaving in round 20 ends match during " + phase,
     () => {
-      const g = fresh(4);
+      const g = fresh(4, 9, 20);
       Object.assign(g, { rev: 80, round: 20, turn: 3, phase });
       g.players[3].pos = 2;
       g.owners[2] = 1;
@@ -26,7 +26,7 @@ for (const phase of [
 }
 for (const phase of ["rent", "request", "due"]) {
   test("Rent owner leaves · " + phase, () => {
-    const g = fresh(4);
+    const g = fresh(4, 9, 20);
     Object.assign(g, { rev: 20, round: 19, turn: 3, phase });
     g.players[3].pos = 2;
     g.owners[2] = 1;
@@ -50,7 +50,7 @@ for (const phase of ["rent", "request", "due"]) {
   });
 }
 test("Unrelated guest leaves while waiver awaits owner", () => {
-  const g = fresh(4);
+  const g = fresh(4, 9, 20);
   Object.assign(g, { rev: 9, turn: 3, phase: "request" });
   g.players[3].pos = 2;
   g.owners[2] = 2;

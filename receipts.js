@@ -19,6 +19,7 @@ const labels = {
   upgrade: ["बांधकाम", "Upgraded", Building2],
   mortgage: ["कर्ज मिळाले", "Mortgage received", Landmark],
   repay: ["कर्ज फेडले", "Loan repaid", Landmark],
+  trade: ["व्यवहार पूर्ण", "Trade complete", ArrowLeftRight],
   rent: ["भाडे", "Rent paid", ArrowLeftRight],
   chance: ["संधी", "Chance", Ticket],
   chest: ["खजिना", "Treasure", Gift],
@@ -117,7 +118,7 @@ export function receipts(avatar, names, solo) {
  <div class="receipt-player" style="--player:${people[i]}">
  ${avatar(i)}<div class="receipt-person"><div class="receipt-name"></div>
  <div class="receipt-balance">${cash(from)} <span>→</span> ${cash(to)}</div></div>
- <div class="receipt-delta ${to > from ? "credit" : "debit"}">${icon(Coins)}${signed(to - from)}</div>
+ <div class="receipt-delta ${to > from ? "credit" : "debit"}">${to === from ? icon(ArrowLeftRight) : icon(Coins) + signed(to - from)}</div>
  </div>`,
         )
         .join("") +

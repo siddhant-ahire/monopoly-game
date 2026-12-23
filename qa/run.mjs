@@ -43,6 +43,7 @@ const env = {
   LOCAL_PORT: "",
   TLS_CERT: "",
   TEST_LOAN: "",
+  TEST_RESCUE: "",
   TEST_TREASURE: "",
   TEST_WEBKIT: "",
 };
@@ -85,6 +86,10 @@ try {
     ({ server } = await import(join(temp, "server.mjs")));
     if (!server.listening) await once(server, "listening");
     env.TEST_URL = "http://127.0.0.1:" + server.address().port;
+    await run("Board sizes, levels, trading, bonus and rescue", "updates.test");
+    await run("Online · rescue by trade and mortgage", "bank-online.test", {
+      TEST_RESCUE: "1",
+    });
     await run("Treasure and purchase receipts", "receipts.test");
     await run("Online · Treasure on both screens", "bank-online.test", {
       TEST_TREASURE: "1",

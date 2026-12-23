@@ -1,3 +1,28 @@
+import {
+  modePicker,
+  setupMode,
+  readLimit,
+  boardPicker,
+  offerDialog,
+  confirmDeal,
+  sellDialog,
+  rescueDialog,
+  rescueAction,
+} from "./deals";
+import {
+  viewBoard,
+  atRoundLimit,
+  seats,
+  rentLevel,
+  rentFor,
+  completeSet,
+  holdings,
+  cashOut,
+  exchange,
+  tradeText,
+  propertyValue,
+  validDeal,
+} from "./data";
 import { receipts } from "./receipts";
 import { offer, selectSale, loanDialog } from "./bank";
 import { online } from "./online";
@@ -42,18 +67,16 @@ const $ = (s) => document.querySelector(s),
   bi = (m, e) => "<span>" + m + "<small>" + e + "</small></span>";
 const dialog = $("dialog"),
   roll = $("#roll");
-const names = [
-  ["खेळाडू १", "Player 1"],
-  ["खेळाडू २", "Player 2"],
-  ["खेळाडू ३", "Player 3"],
-  ["खेळाडू ४", "Player 4"],
-];
+const names = people.map((_, i) => [
+  "खेळाडू " + (i + 1).toLocaleString("mr-IN"),
+  "Player " + (i + 1),
+]);
 const avatar = (
   i,
 ) => `<svg class="avatar" viewBox="0 0 40 44" aria-hidden="true">
 <path fill="${people[i]}" d="M3 43q0-16 17-16t17 16z"/>
 <rect x="5" y="6" width="30" height="29" rx="13" fill="#362039"/>
-<rect x="7" y="10" width="26" height="23" rx="10" fill="${["#f8ae77", "#c97e4f", "#ffbc86", "#e79860"][i]}"/>
+<rect x="7" y="10" width="26" height="23" rx="10" fill="${["#f8ae77", "#c97e4f", "#ffbc86", "#e79860"][i % 4]}"/>
 <path fill="${people[i]}" d="M3 15Q3 1 20 1t17 14z"/><rect x="1" y="12" width="38" height="5" rx="2.5" fill="${people[i]}"/>
 <circle cx="20" cy="8" r="2.7" fill="white"/>
 <path d="M14 21v2m12-2v2m-9 4q3 3 6 0" fill="none" stroke="#241926" stroke-width="2.5" stroke-linecap="round"/></svg>`;
@@ -160,10 +183,12 @@ function settings() {
   if (busy) return;
   modal(
     bi("नवीन खेळ", "New game"),
-    "<label>" +
+    modePicker +
+      boardPicker(s.size ?? 9) +
+      "<label>" +
       bi("एकूण खेळाडू", "Total players") +
       '<select id="total">' +
-      [2, 3, 4]
+      seats
         .map(
           (n) =>
             "<option " +
@@ -190,10 +215,13 @@ function settings() {
             Array.from(dialog.querySelectorAll("#nicknames input"), (input) =>
               cleanName(input.value),
             ),
+            +$("#board-size").value,
+            readLimit(dialog),
           ),
       ],
     ],
   );
+  setupMode(dialog);
   const fillNames = () => {
     const inputs = $("#nicknames");
     const prior = Array.from(
@@ -238,15 +266,15 @@ await Promise.all([
 const { sync, interact, toss, walk } = await import("./scene");
 const owned = (i) => tiles.map((_, n) => n).filter((n) => s.owners[n] === i);
 const cost = (n) => tiles[n].price / 2,
-  rent = (n) => (debt(s, n) ? 0 : tiles[n].price * 0.2 * 2 ** s.levels[n]);
+  rent = (n) => rentFor(s, n);
 function net(i) {
   return netWorth(s, i);
 }
 function localLoan(action, assets) {
-  const amount = transactLoan(s, action, assets, busy);
+  const amount = transactLoan(s, action, assets, busy && !s.rescue);
   if (!amount) return;
-  log(...loanLog(action, assets, amount, ...names[s.turn]));
-  if (!busy) save();
+  log(...loanLog(action, assets, amount, ...names[s.turn], tiles));
+  if (!busy || s.rescue) save();
 }
 function save() {
   localStorage.setItem("mum-v1", JSON.stringify(s));
@@ -262,14 +290,23 @@ const cleanName = (value) =>
     .replace(/[^\p{L}\p{M}\p{N} _-]/gu, "")
     .trim()
     .slice(0, 16);
-function start(total = 4, humans = 1, nicknames = []) {
+function start(
+  total = 4,
+  humans = 1,
+  nicknames = [],
+  size = 9,
+  roundLimit = null,
+) {
+  viewBoard({ size });
   notices.reset();
   s = {
+    size,
+    roundLimit,
     players: names
       .slice(0, total)
       .map((_, i) => ({ cash: 15000, pos: 0, nickname: nicknames[i] })),
-    owners: Array(32).fill(null),
-    levels: Array(32).fill(0),
+    owners: Array(tiles.length).fill(null),
+    levels: Array(tiles.length).fill(0),
     logs: [],
     turn: 0,
     round: 1,
@@ -311,7 +348,38 @@ function wallet(cash) {
     "</div>"
   );
 }
-function render(bankAction = solo && !busy && !s.over ? localLoan : null) {
+async function localAction(action, assets) {
+  if (action === "cashOut") {
+    const credit = cashOut(s, assets);
+    if (credit) log(...saleLog(assets, credit, ...names[s.turn], tiles));
+  } else if (action === "offer") {
+    if (!validDeal(s, assets)) return;
+    const users = names.map((pair) => pair[1]);
+    const value = (side) =>
+      side.cash + side.cards.reduce((v, n) => v + propertyValue(s, n), 0);
+    const accepted =
+      assets.to < s.humans
+        ? await confirmDeal(s, assets, users)
+        : value(assets.give) >= value(assets.take);
+    if (accepted && exchange(s, assets)) {
+      s.transfer = assets;
+      log(...tradeText(s, assets, users));
+      delete s.transfer;
+    } else {
+      log("प्रस्ताव नाकारला", users[assets.to] + " declined the offer");
+      await choose(
+        bi("प्रस्ताव नाकारला", "Offer declined"),
+        para(users[assets.to], "No assets changed hands"),
+        bi("ठीक", "OK"),
+      );
+    }
+  } else return localLoan(action, assets);
+  save();
+}
+function render(bankAction = solo && !busy && !s.over ? localAction : null) {
+  viewBoard(s);
+  if (solo && s.turn >= s.humans) bankAction = null;
+
   if (solo)
     s.players.forEach(
       (player, i) =>
@@ -320,13 +388,16 @@ function render(bankAction = solo && !busy && !s.over ? localLoan : null) {
   sync(
     s.players,
     s.owners,
-    s.levels,
+    s.levels.map((_, n) => rentLevel(s, n)),
     names.map((pair, i) =>
       solo && !s.players[i]?.nickname ? pair[0] : pair[1],
     ),
     s.loans,
   );
   $("#tools").lastChild.disabled = busy;
+  const canSell = holdings(s, s.turn, s.players[s.turn].cash <= 0).length > 0;
+  const canTrade = s.players.some((p, j) => !p.out && holdings(s, j).length);
+  const controls = bankAction && s.players.length > 1 && (canTrade || canSell);
   $("#players").innerHTML =
     "<h3>" +
     icon(Users) +
@@ -334,9 +405,20 @@ function render(bankAction = solo && !busy && !s.over ? localLoan : null) {
     (bankAction && owned(s.turn).length
       ? '<button id="loan-bank">' + bi("बँक", "Bank") + "</button>"
       : "") +
-    "<b>" +
-    bi("फेरी " + s.round, "Round " + s.round) +
+    '<b class="round-count">' +
+    bi(
+      "फेरी " + s.round + (s.roundLimit ? " / " + s.roundLimit : ""),
+      s.roundLimit
+        ? "Quick · " + s.round + "/" + s.roundLimit
+        : "Classic · " + s.round,
+    ) +
     "</b></h3>" +
+    (controls
+      ? `<div class="finance-bar">
+      ${canTrade ? '<button id="make-trade">' + bi("व्यवहार", "Trade") + "</button>" : ""}
+      ${canSell ? '<button id="sell-owned" class="' + (s.players[s.turn].cash === 0 ? "urgent" : "") + '">' + bi("मालमत्ता विका", "Sell assets") + "</button>" : ""}
+    </div>`
+      : "") +
     s.players
       .map(
         (p, i) =>
@@ -361,7 +443,21 @@ function render(bankAction = solo && !busy && !s.over ? localLoan : null) {
           "</small></strong></button>",
       )
       .join("");
+  if (controls) $("#players").scrollTop = 0;
   notices.update(s);
+  if ($("#make-trade"))
+    $("#make-trade").onclick = async () => {
+      const d = await offerDialog(
+        s,
+        names.map((pair) => pair[1]),
+      );
+      if (d) bankAction("offer", d);
+    };
+  if ($("#sell-owned"))
+    $("#sell-owned").onclick = async () => {
+      const cards = await sellDialog(s);
+      if (cards) bankAction("cashOut", cards);
+    };
   const bank = $("#loan-bank");
   if (bank)
     bank.onclick = async () => {
@@ -390,7 +486,11 @@ function render(bankAction = solo && !busy && !s.over ? localLoan : null) {
       ? bi("निकाल", "Results")
       : busy
         ? bi(names[s.turn][0] + " खेळत आहे", "Playing…")
-        : bi("फासे टाका", "Roll Dice"));
+        : solo && !humanLeft()
+          ? bi("संगणकाची चाल", "Next bot turn")
+          : s.bonus
+            ? bi("६ + ६ · पुन्हा टाका", "Double six · Roll again")
+            : bi("फासे टाका", "Roll Dice"));
   $("#history").innerHTML =
     "<h3>" +
     icon(History) +
@@ -412,6 +512,12 @@ function render(bankAction = solo && !busy && !s.over ? localLoan : null) {
 function details(n) {
   let t = tiles[n],
     o = s.owners[n];
+  const group = tiles.flatMap((tile, j) =>
+    tile.group === t.group && tile.price ? [j] : [],
+  );
+  const holder = o ?? s.turn;
+  const progress =
+    group.filter((j) => s.owners[j] === holder).length + " / " + group.length;
   return t.price
     ? '<div class="stripe" style="background:' +
         t.color +
@@ -423,11 +529,14 @@ function details(n) {
         para(
           o == null
             ? "विक्रीसाठी उपलब्ध"
-            : names[o][0] + " · स्तर " + s.levels[n],
+            : names[o][0] + " · स्तर " + rentLevel(s, n),
           o == null
             ? "Available for purchase"
-            : names[o][1] + " · Level " + s.levels[n],
+            : names[o][1] + " · Level " + rentLevel(s, n),
         ) +
+        (completeSet(s, n)
+          ? para("पूर्ण रंगसंच · स्तर ३", "Full set · Level 3 rent")
+          : para("रंगसंच · " + progress, "Colour set · " + names[holder][1])) +
         (debt(s, n)
           ? para(
               "तारण · फेड " + money(debt(s, n)),
@@ -485,10 +594,19 @@ async function settleRent(i, o, n) {
   const balance =
     remaining < 0
       ? '<div class="rent-warning">' +
-        para(
-          "भाडे भरल्यास तुम्ही खेळातून बाद व्हाल.",
-          "Paying this rent will eliminate you.",
-        ) +
+        (owned(i).length
+          ? para(
+              "भाड्यानंतर " +
+                money(-remaining) +
+                " कमी पडतील. विक्री, व्यवहार किंवा तारण निवडा.",
+              "After payment, sell, trade or mortgage assets to cover " +
+                money(-remaining) +
+                ".",
+            )
+          : para(
+              "भाडे भरल्यास तुम्ही खेळातून बाद व्हाल.",
+              "Paying this rent will eliminate you.",
+            )) +
         "</div>"
       : para(
           "भाडे भरल्यानंतर शिल्लक " + money(remaining),
@@ -562,15 +680,17 @@ async function turn() {
     [m, e] = names[i];
   const resumingPurchase = s.pendingPurchase;
   delete s.pendingPurchase;
+  if (s.rescue) return finishTurn(true);
   if (!resumingPurchase) {
     let dice = [1, 2].map(() => 1 + Math.floor(Math.random() * 6)),
       sum = dice[0] + dice[1];
+    s.bonus = sum === 12;
     render();
     tone(240);
     await toss(dice);
     log(m + " · फासे " + sum, e + " rolled " + sum);
     for (let j = 0; j < sum; j++) {
-      p.pos = (p.pos + 1) % 32;
+      p.pos = (p.pos + 1) % tiles.length;
       await walk(i, p.pos, s.players, j === sum - 1);
       const current = tiles[p.pos];
       document
@@ -593,7 +713,7 @@ async function turn() {
   } else if (t.price) {
     if (o != null && o !== i) {
       await settleRent(i, o, n);
-    } else if (s.levels[n] < 3) {
+    } else if (rentLevel(s, n) < 3) {
       let v = o == null ? t.price : cost(n),
         act = o == null ? ["खरेदी करा", "Buy"] : ["बांधकाम करा", "Upgrade"];
       if (human && o == null && p.cash < v) {
@@ -620,7 +740,7 @@ async function turn() {
             const selection = await selectSale(s);
             if (!selection) continue;
             const credit = sellToBank(s, selection);
-            if (credit) log(...saleLog(selection, credit, m, e));
+            if (credit) log(...saleLog(selection, credit, m, e, tiles));
           }
           if (p.cash >= v) {
             s.pendingPurchase = true;
@@ -652,7 +772,7 @@ async function turn() {
       } else if (p.cash < v) log("अपुरे पैसे", e + " has insufficient funds");
     }
   } else if (t.type === "police") {
-    p.pos = 8;
+    p.pos = tiles.length / 4;
     p.cash -= 500;
     log(m + " · तुरुंग −₹500", e + " went to jail");
   } else if (["chance", "chest"].includes(t.type)) {
@@ -663,31 +783,83 @@ async function turn() {
     if (human)
       await choose(title, para(a + " " + amount, b), bi("ठीक आहे", "Continue"));
   }
-  if (p.cash < 0) {
+  await finishTurn(
+    (t.type === "police" ||
+      t.type === "chance" ||
+      t.type === "chest" ||
+      (o != null && o !== i && !debt(s, n))) &&
+      p.cash === 0,
+  );
+}
+async function finishTurn(offerAtZero = false) {
+  const i = s.turn,
+    p = s.players[i],
+    [m, e] = names[i];
+  while (
+    (p.cash < 0 || (offerAtZero && p.cash === 0 && i < s.humans)) &&
+    owned(i).length
+  ) {
+    s.rescue = true;
+    save();
+    if (i >= s.humans) {
+      await localAction("cashOut", [owned(i)[0]]);
+      continue;
+    }
+    const action = await rescueDialog(s);
+    if (action === "keep") break;
+    const assets = await rescueAction(
+      s,
+      names.map((pair) => pair[1]),
+      action,
+    );
+    if (!assets) continue;
+    await localAction(action, assets);
+    offerAtZero = false;
+  }
+  delete s.rescue;
+  if (p.cash <= 0 && !owned(i).length) {
     p.out = true;
-    owned(i).forEach((n) => {
-      s.owners[n] = null;
-      s.levels[n] = 0;
-      if (s.loans) s.loans[n] = 0;
-    });
     log(m + " बाद", e + " eliminated");
+    if (i < s.humans)
+      await choose(
+        bi("खेळाडू बाद", "Player eliminated"),
+        para(e, "No cash or assets left"),
+        bi("पुढे जा", "Continue"),
+      );
   }
   await delay(500);
-  if (
-    s.players.filter((p) => !p.out).length === 1 ||
-    s.players.slice(0, s.humans).every((p) => p.out)
-  )
-    s.over = true;
+  if (s.players.filter((p) => !p.out).length === 1) s.over = true;
+  else if (s.bonus && !p.out)
+    log(
+      m + " · ६ + ६! पुन्हा फासे टाका",
+      e + " rolled double six · Roll again",
+    );
   else
     do {
       s.turn = (s.turn + 1) % s.players.length;
-      if (!s.turn && ++s.round > 20) {
-        s.round = 20;
-        s.over = true;
-        break;
+      if (!s.turn) {
+        if (atRoundLimit(s)) {
+          s.over = true;
+          break;
+        }
+        s.round++;
       }
     } while (s.players[s.turn].out);
+  if (p.out) delete s.bonus;
   save();
+}
+function humanLeft() {
+  return s.players.slice(0, s.humans).some((p) => !p.out);
+}
+function resumeClassic() {
+  s.roundLimit = null;
+  s.over = false;
+  s.turn = s.players.findIndex((p) => !p.out);
+  s.round++;
+  s.bonus = false;
+  log("क्लासिक खेळ पुढे सुरू", "Continued in Classic mode", -1);
+  save();
+  if (s.turn >= s.humans && humanLeft()) play();
 }
 function results() {
   let rank = s.players
@@ -696,27 +868,46 @@ function results() {
     .sort((a, b) => net(b) - net(a));
   modal(
     bi("खेळ संपला", "Game over"),
-    rank
-      .map((i) =>
-        para(
-          (net(i) === net(rank[0]) ? "🏆 " : "") +
-            names[i][0] +
-            " · " +
-            money(net(i)),
-          names[i][1],
-        ),
-      )
-      .join(""),
-    solo ? [[bi("नवीन खेळ", "New game"), settings]] : [],
+    (rank.length === 1
+      ? para("एकच खेळाडू शिल्लक", "Last player standing")
+      : para(
+          "क्विक · " + s.round + " फेऱ्या पूर्ण",
+          "Quick · Round limit reached. Highest net worth wins.",
+        )) +
+      rank
+        .map((i) =>
+          para(
+            (net(i) === net(rank[0]) ? "🏆 " : "") +
+              names[i][0] +
+              " · " +
+              money(net(i)),
+            names[i][1],
+          ),
+        )
+        .join(""),
+    solo
+      ? [
+          ...(rank.length > 1 && atRoundLimit(s)
+            ? [
+                [
+                  bi("क्लासिकमध्ये पुढे खेळा", "Continue in Classic"),
+                  resumeClassic,
+                ],
+              ]
+            : []),
+          [bi("नवीन खेळ", "New game"), settings],
+        ]
+      : [],
   );
 }
 async function play() {
   if (busy) return;
   if (s.over) return results();
   busy = true;
+  if (s.rescue) render();
   do {
     await turn();
-  } while (!s.over && s.turn >= s.humans);
+  } while (!s.over && s.turn >= s.humans && humanLeft());
   busy = false;
   render();
   if (s.over) results();
@@ -732,11 +923,23 @@ if (solo) {
   s = JSON.parse(localStorage.getItem("mum-v1"));
   if (!s) start();
   else {
+    // Old offline games stopped at 20 before modes existed. Keep the score
+    // available and let players resume at the first live seat of round 21.
+    if (s.roundLimit === undefined)
+      s.roundLimit = s.over && s.round === 20 ? 20 : null;
     render();
-    if (!s.over && (s.pendingPurchase || s.turn >= s.humans)) play();
+    if (
+      !s.over &&
+      (s.rescue || s.pendingPurchase || (s.turn >= s.humans && humanLeft()))
+    )
+      play();
   }
 } else {
-  s = { players: [], levels: Array(32).fill(0), owners: Array(32).fill(null) };
+  s = {
+    players: [],
+    levels: Array(tiles.length).fill(0),
+    owners: Array(tiles.length).fill(null),
+  };
   sync(s.players, s.owners, s.levels);
   await online({
     render(game, users, seat, bankAction) {
@@ -751,7 +954,7 @@ if (solo) {
         const steps = dice[0] + dice[1];
         await toss(dice);
         for (let j = 1; j <= steps; j++) {
-          const pos = (from + j) % 32;
+          const pos = (from + j) % tiles.length;
           s.players[i].pos = pos;
           await walk(i, pos, s.players, j === steps);
           tone(420 + j * 36, 0.07);

@@ -92,14 +92,14 @@ export function selectSale(g) {
   });
 }
 
-export function loanDialog(g, purchasing = false) {
+export function loanDialog(g, purchasing = false, rescue = false) {
   const dialog = document.createElement("dialog");
   const cash = g.players[g.turn].cash;
   const gap = purchasing ? funding(g).gap : 0;
   const owned = loanAssets(g),
     pledged = loanAssets(g, true);
   let finish;
-  let repay = !purchasing && pledged.length > 0;
+  let repay = !rescue && !purchasing && pledged.length > 0;
   dialog.className = "bank loans";
   document.body.append(dialog);
   const selected = () =>
@@ -112,7 +112,9 @@ export function loanDialog(g, purchasing = false) {
     ${
       purchasing
         ? `<div class="bank-target">${bi(tiles[g.players[g.turn].pos].mr, tiles[g.players[g.turn].pos].en)}${bi(money(gap) + " कमी", "Shortfall")}</div>`
-        : `<div class="chapters"><button data-mode="borrow" aria-pressed="${!repay}">${bi("कर्ज घ्या", "Mortgage")}</button><button data-mode="repay" aria-pressed="${repay}">${bi("कर्ज फेडा", "Repay")} </button></div>`
+        : rescue
+          ? bi("तारण ठेवा", "Mortgage")
+          : `<div class="chapters"><button data-mode="borrow" aria-pressed="${!repay}">${bi("कर्ज घ्या", "Mortgage")}</button><button data-mode="repay" aria-pressed="${repay}">${bi("कर्ज फेडा", "Repay")} </button></div>`
     }
     <p>${repay ? bi("कर्ज फेडल्यावर पुन्हा भाडे मिळेल.", "Repay the full amount to restore rent, upgrades and sale rights.") : bi("मूल्याच्या ५०% कर्जावर एकदाच १०% व्याज.", "Borrow 50% of the property value. Interest is 10% once.")}</p>
     <div class="bank-grid">${options
@@ -151,7 +153,8 @@ export function loanDialog(g, purchasing = false) {
     );
     const balance = cash + (repay ? -total : credit);
     const button = dialog.querySelector(".approve-loan");
-    button.disabled = !selection.length || balance < 0 || credit < gap;
+    button.disabled =
+      !selection.length || (!rescue && balance < 0) || credit < gap;
     button.innerHTML = repay
       ? bi(money(total) + " फेडा", "Confirm repayment")
       : bi(money(credit) + " घ्या", "Confirm loan");
@@ -161,7 +164,12 @@ export function loanDialog(g, purchasing = false) {
       bi("फेड " + money(total), "Repayment");
     dialog.querySelector(".bank-warning").innerHTML =
       balance < 0
-        ? bi("अपुरे पैसे", "Insufficient balance")
+        ? rescue
+          ? bi(
+              "अजून " + money(-balance) + " हवे. आणखी एक पर्याय निवडता येईल.",
+              money(-balance) + " still needed. You can combine options.",
+            )
+          : bi("अपुरे पैसे", "Insufficient balance")
         : credit < gap
           ? bi(
               "अजून " + money(gap - credit) + " हवे",

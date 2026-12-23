@@ -20,7 +20,15 @@ import {
   Gift,
   Dices,
 } from "lucide";
-import { debt, tiles, decks, people, money } from "./data";
+import {
+  rentLevel,
+  completeSet,
+  debt,
+  tiles,
+  decks,
+  people,
+  money,
+} from "./data";
 import "./handbook.css";
 const icon = (i) => createElement(i).outerHTML;
 const bi = (mr, en) => `<span>${mr}<small>${en}</small></span>`;
@@ -48,15 +56,15 @@ export function portfolio(numbers, state, player) {
  <div class="deeds">${numbers
    .map((n) => {
      const t = tiles[n],
-       level = state.levels[n];
+       level = rentLevel(state, n);
      return `<section class="deed" style="--district:${t.color};--owner:${people[player]}">
    <div class="deed-art">${icon(symbols[t.type] || Building2)}<span>${icon(Flag)} P${player + 1}</span></div>
    <h4>${bi(t.mr, t.en)}</h4>
    ${metric("किंमत", "Price", money(t.price))}
    ${metric("भाडे", "Rent", money(debt(state, n) ? 0 : t.price * 0.2 * 2 ** level))}
-   ${metric("स्तर", "Level", level + " / 3")}
+   ${metric("स्तर", "Level", level + " / 3" + (completeSet(state, n) ? " ★" : ""))}
    ${debt(state, n) ? metric("तारण", "Loan due", money(debt(state, n))) : ""}
-   <div class="deed-total">${bi("एकूण मूल्य", "Total value")}<b>${money(t.price * (1 + level / 2))}</b></div></section>`;
+   <div class="deed-total">${bi("एकूण मूल्य", "Total value")}<b>${money(t.price * (1 + state.levels[n] / 2))}</b></div></section>`;
    })
    .join("")}</div></section>`;
 }
@@ -66,22 +74,22 @@ const lessons = [
     Trophy,
     "खेळाचे ध्येय",
     "How to win",
-    "प्रत्येकाला ₹१५,००० मिळतात. शेवटी उरलेला खेळाडू जिंकतो. २० फेऱ्यांनंतर रोख रक्कम, खरेदी किंमत आणि बांधकाम खर्च यांची सर्वाधिक बेरीज असलेला खेळाडू जिंकतो.",
-    "Start with ₹15,000. Be the last player standing, or have the highest net worth after 20 rounds. Add cash, purchase prices and upgrade costs.",
+    "प्रत्येकाला ₹१५,००० मिळतात. शेवटी उरलेला खेळाडू जिंकतो. क्लासिकमध्ये फेऱ्यांची मर्यादा नाही. क्विकमध्ये २०, ३०, ५० किंवा १०० फेऱ्यांनंतर कर्ज वजा करून सर्वाधिक संपत्ती असलेला खेळाडू जिंकतो.",
+    "Start with ₹15,000. Classic has no round limit. The last player wins. Quick ends after 20, 30, 50 or 100 rounds, or earlier if one player remains. Highest net worth wins, including upgrades and subtracting loans.",
   ],
   [
     Users,
     "मित्रांना जोडा",
     "Set up a room",
-    "वेगवेगळ्या खात्यांनी लॉग इन करा. यजमानाने स्वतःसह २ ते ४ जागा निवडून कोड पाठवावा. पहिल्या चालीपूर्वी सर्व जागा भराव्या लागतात. यजमान रिकाम्या जागा कमी करू शकतो किंवा नवीन जागा वाढवू शकतो.",
-    "Sign in separately. The host picks 2–4 seats including themselves and shares the room code. Fill every seat before the first roll. The host can change the limit without removing occupied seats.",
+    "वेगवेगळ्या खात्यांनी लॉग इन करा. यजमानाने स्वतःसह ८×८ ते १२×१२ पट आणि २ ते १० जागा निवडून कोड पाठवावा. पहिल्या चालीपूर्वी सर्व जागा भराव्या लागतात. यजमान रिकाम्या जागा कमी करू शकतो किंवा नवीन जागा वाढवू शकतो.",
+    "Sign in separately. The host picks a board from 8×8 to 12×12 and 2–10 seats including themselves and shares the room code. Fill every seat before the first roll. The host can change the limit without removing occupied seats.",
   ],
   [
     Dices,
     "तुमची चाल",
     "Take a turn",
-    "फासे टाका. दोन्ही फाशांच्या बेरजेइतके पुढे जा. सुरुवात ओलांडल्यावर किंवा तिथे उतरल्यावर ₹२,००० मिळतात.",
-    "Roll both dice. Your character walks the total number of spaces. Collect ₹2,000 each time you pass or land on Start.",
+    "फासे टाका. दोन्ही फाशांच्या बेरजेइतके पुढे जा. सुरुवात ओलांडल्यावर किंवा तिथे उतरल्यावर ₹२,००० मिळतात. दोन्ही फाशांवर ६ आल्यास चाल पूर्ण करून पुन्हा फासे टाका.",
+    "Roll both dice. Your character walks the total number of spaces. Collect ₹2,000 each time you pass or land on Start. Only 6 + 6 earns another roll after resolving the space.",
   ],
   [
     KeyRound,
@@ -94,22 +102,36 @@ const lessons = [
     Coins,
     "भाडे आणि माफी",
     "Rent and waivers",
-    "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाने नकार दिल्यास भाडे भरावे लागेल. शिल्लक शून्यापेक्षा कमी झाल्यास तुम्ही बाद होता आणि तुमच्या जागा पुन्हा विक्रीसाठी उपलब्ध होतात.",
-    "Pay the owner or request a waiver for this visit. If declined, pay the rent. A negative balance eliminates you and puts your properties back on sale.",
+    "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाने नकार दिल्यास भाडे भरावे लागेल. शिल्लक ऋण असल्यास मालमत्ता बँकेला विका, रोख रकमेसाठी व्यवहार करा किंवा तारण ठेवा. पैसे आणि मालमत्ता दोन्ही संपल्यावरच तुम्ही बाद होता.",
+    "Pay the owner or request a waiver for this visit. If declined, pay the rent. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can still play if you own property. With no cash or property left you are out.",
+  ],
+  [
+    KeyRound,
+    "व्यवहार",
+    "Trade",
+    "फासे टाकण्यापूर्वी खेळाडू निवडा. दोन्ही बाजूंची कार्डे आणि रोख रक्कम ठरवा. मान्यता मिळाल्यावरच व्यवहार पूर्ण होतो. तारण ठेवलेली कार्डे वापरता येत नाहीत. संगणकाला मिळणारे मूल्य समान किंवा जास्त असल्यास तो व्यवहार मान्य करतो.",
+    "Before rolling choose Trade, a player, and cards or cash on both sides. Only acceptance transfers the assets. Bots accept equal or better value. Mortgaged deeds are excluded.",
+  ],
+  [
+    Building2,
+    "पूर्ण रंगसंच",
+    "Full colour set",
+    "एका रंगाच्या सर्व जागा तुमच्या असतील तर थेट स्तर ३ भाडे मिळते. ज्वाळा भाड्याचा स्तर दाखवतात. संच फुटल्यास मूळ स्तर लागू होतो. तारण ठेवलेल्या जागेवर भाडे मिळत नाही.",
+    "Own every property of a colour to charge level 3 rent. Flames indicate rent level. Breaking a set restores built levels. Mortgaged cards earn no rent.",
   ],
   [
     Landmark,
     "तारण आणि कर्ज",
     "Mortgages and repayment",
-    "फासे टाकण्यापूर्वी बँक उघडा. जागेच्या एकूण मूल्याच्या ५०% कर्ज मिळते. कर्जावर एकदाच १०% व्याज लागते. खरेदीसाठी पैसे कमी असतानाही तारण ठेवता येते. कर्ज फेडेपर्यंत मालकी कायम राहते पण भाडे, बांधकाम व विक्री बंद राहतात. एकूण संपत्तीतून बाकी कर्ज वजा होते.",
-    "Open Bank before rolling, or mortgage when short on a purchase. Borrow half the total value. A ₹600 loan costs ₹660 to repay with the one-time 10% fee. Keep ownership and upgrades, but rent, sales and construction pause until you repay. Outstanding debt reduces net worth.",
+    "फासे टाकण्यापूर्वी बँक उघडा. जागेच्या एकूण मूल्याच्या ५०% कर्ज मिळते. कर्जावर एकदाच १०% व्याज लागते. खरेदीसाठी पैसे कमी असतानाही तारण ठेवता येते. कर्ज फेडेपर्यंत मालकी कायम राहते पण भाडे आणि बांधकाम बंद राहतात. शिल्लक शून्य किंवा ऋण असल्यास बँकेला विकताना आधी बाकी कर्ज वजा होते.",
+    "Open Bank before rolling, or mortgage when short on a purchase. Borrow half the total value. A ₹600 loan costs ₹660 to repay with the one-time 10% fee. Keep ownership and upgrades, but rent, sales and construction pause until you repay. At zero or below you can sell pledged cards after deducting debt.",
   ],
   [
     Landmark,
     "बँकेला विक्री",
     "Sell to the bank",
-    "खरेदीसाठी पैसे कमी असल्यास स्वतःच्या मालमत्ता निवडा. बँक खरेदीची किंमत आणि बांधकाम खर्च परत देते. विकलेल्या जागा पुन्हा रिकाम्या होतात. विक्री कायमची आहे. त्यानंतर खरेदीला स्वतंत्रपणे होकार द्या.",
-    "If you are short on cash, select properties to sell for their full value including upgrades. Sold spaces become available at level zero. Confirm the sale, then choose whether to buy. If selling everything would still leave you short, choose Next without selling.",
+    "फासे टाकण्यापूर्वी किंवा खरेदीसाठी पैसे कमी असल्यास मालमत्ता विका. बँक खरेदीची किंमत आणि बांधकाम खर्च परत देते. विकलेल्या जागा पुन्हा रिकाम्या होतात. विक्री कायमची आहे. त्यानंतर खरेदीला स्वतंत्रपणे होकार द्या.",
+    "Before rolling or when short on a purchase, select properties to sell for their full value including upgrades. Sold spaces become available at level zero. Confirm the sale, then choose whether to buy. If selling everything would still leave you short, choose Next without selling.",
   ],
   [
     Building2,
@@ -136,8 +158,8 @@ const lessons = [
     CircleHelp,
     "ऑफलाइन खेळ",
     "Offline play",
-    "एकाच साधनावर माणसे किंवा संगणकासोबत खेळा. पैसे भरल्यावर ₹२,००० पेक्षा कमी उरणार असतील तर संगणक भाडेमाफी मागतो. अशा वेळी संगणक मालकाकडे किमान ₹२,००० असल्यास माफी मिळते. सर्व मानवी खेळाडू बाद झाल्यास संपत्तीवर निकाल ठरतो.",
-    "Play locally with friends or bots. Bots ask for a waiver if paying would leave them under ₹2,000. Bot owners grant it in that case if they hold at least ₹2,000. If all humans are eliminated, highest net worth wins.",
+    "एकाच साधनावर माणसे किंवा संगणकासोबत खेळा. पैसे भरल्यावर ₹२,००० पेक्षा कमी उरणार असतील तर संगणक भाडेमाफी मागतो. अशा वेळी संगणक मालकाकडे किमान ₹२,००० असल्यास माफी मिळते. सर्व मानवी खेळाडू बाद झाल्यास संगणकाची पुढील चाल पाहण्यासाठी बटण दाबा.",
+    "Play locally with friends or bots. Bots ask for a waiver if paying would leave them under ₹2,000. Bot owners grant it in that case if they hold at least ₹2,000. If all humans are eliminated, use Next bot turn to watch the remaining players.",
   ],
 ];
 function rates() {

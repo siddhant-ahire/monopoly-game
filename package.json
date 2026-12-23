@@ -12,8 +12,7 @@
     "lan": "npm run build && LOCAL_PORT=5173 node server.mjs",
     "https": "node local-cert.mjs && node lan-https.mjs",
     "test:interface": "node interface.test.mjs",
-    "test:rules": "node --test qa/*.test.mjs",
-    "friends": "npm run build && node friends.mjs"
+    "test:rules": "node --test qa/*.test.mjs"
   },
   "keywords": [],
   "author": "",

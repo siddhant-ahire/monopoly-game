@@ -1,0 +1,246 @@
+.deal-dialog {
+  width: min(680px, 96vw);
+  padding: 20px;
+  max-height: 94dvh;
+}
+.deal-dialog h2 {
+  margin: 0 0 12px;
+}
+.deal-dialog footer {
+  margin: 12px 0 0;
+}
+.deal-body {
+  max-height: calc(90dvh - 166px);
+  overflow: auto;
+  padding: 3px;
+}
+.deal-price,
+.deal-review,
+.deal-review > div,
+.finance-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.deal-price input,
+.deal-price select {
+  padding: 8px;
+  border: 1px solid #bcd1e5;
+  border-radius: 10px;
+  width: 45%;
+  font:
+    600 16px Outfit,
+    Mukta;
+  color: #133555;
+}
+.deal-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.deal-sides fieldset,
+.deal-review {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #d4e4f1;
+  border-top: 4px solid var(--player);
+  border-radius: 14px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.deal-sides legend {
+  padding: 4px 9px;
+  background: #edf6ff;
+  border-radius: 10px;
+}
+.deal-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  gap: 9px;
+  margin-top: 12px;
+}
+.deal-cards label {
+  display: block;
+  position: relative;
+  cursor: pointer;
+  margin: 0;
+  padding: 11px 6px 8px 8px;
+  font-size: 16px;
+  background: #f0f6fc;
+  border: 2px solid transparent;
+  border-top: 7px solid var(--band);
+  border-radius: 12px;
+}
+.deal-cards input {
+  float: right;
+  accent-color: #135ee4;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+.deal-cards b,
+.deal-review b {
+  display: block;
+  font: 800 14px Outfit;
+  margin-top: 5px;
+}
+.deal-cards label:has(:checked) {
+  background: #def4ec;
+  border-color: #0a9564;
+  border-top-color: var(--band);
+}
+.deal-dialog output {
+  display: block;
+  background: #edf5ff;
+  padding: 10px;
+  border-radius: 11px;
+  margin-top: 12px;
+}
+.deal-dialog button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.deal-review {
+  margin: 8px 0;
+  flex-wrap: wrap;
+  background: #f4f8fc;
+}
+.deal-review > div {
+  width: 100%;
+  padding-top: 6px;
+  border-top: 1px solid #d0dfe9;
+}
+.finance-bar {
+  margin-bottom: 10px;
+}
+.finance-bar button {
+  flex: 1;
+  border-radius: 12px;
+  background: #e4efff;
+  color: #1458ab;
+  padding: 7px 4px;
+  font-size: 16px;
+}
+.finance-bar button small {
+  color: #245d9b;
+}
+.finance-bar .urgent {
+  background: #fff0ce;
+  color: #904408;
+}
+#players .finance-bar + .player {
+  margin-top: 3px;
+}
+.feeds:has(> div:nth-child(5)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 801px) and (min-height: 591px) {
+  aside:has(.player:nth-of-type(5)) {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  aside:has(.player:nth-of-type(5)) > * {
+    flex-shrink: 0;
+  }
+  #players:has(.player:nth-of-type(5)) {
+    max-height: 48vh;
+    overflow-y: auto;
+  }
+}
+@media (max-width: 560px) {
+  .deal-sides {
+    grid-template-columns: 1fr;
+  }
+  .deal-dialog {
+    padding: 15px;
+  }
+  .deal-dialog footer button {
+    padding: 9px;
+  }
+}
+.mode-picker {
+  margin: 12px 0;
+  padding: 12px;
+  background: #edf6ff;
+  border-radius: 15px;
+}
+.mode-picker select {
+  background: white;
+  max-width: 60%;
+  font-size: 16px;
+  padding: 8px;
+}
+.mode-picker label + label {
+  margin-top: 8px !important;
+}
+.mode-hint {
+  margin-top: 8px;
+  font-size: 15px;
+  color: #215992;
+}
+#players .round-count {
+  white-space: nowrap;
+  font-size: 15px;
+}
+#players .round-count small {
+  font-size: 12px;
+}
+#lobby:has(.mode-picker) {
+  max-height: 90dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.rescue-dialog {
+  width: min(420px, 94vw);
+  padding: 20px;
+  max-height: 94dvh;
+  overflow: auto;
+}
+.rescue-options {
+  display: grid;
+  gap: 9px;
+  text-align: center;
+}
+.rescue-options strong {
+  font-size: 22px;
+  color: #b43338;
+}
+.rescue-options small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.rescue-options button {
+  width: 100%;
+  padding: 9px;
+  font-size: 17px;
+  line-height: 1.25;
+  border-radius: 13px;
+  background: #edf5ff;
+  color: #174989;
+  border: 1px solid #c7dffc;
+  box-shadow: none;
+  cursor: pointer;
+}
+.rescue-options button[data-action="offer"] {
+  background: #1463d6;
+  color: white;
+}
+.rescue-options button[data-action="mortgage"] {
+  background: #e3f8f4;
+  color: #066456;
+  border-color: #aedfd7;
+}
+.rescue-options button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.rescue-options button:enabled:hover {
+  filter: brightness(0.94);
+}
+
+.rescue-options button small {
+  color: inherit;
+}

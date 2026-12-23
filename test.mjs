@@ -18,6 +18,10 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(600);
 await page.screenshot({ path: (process.env.SHOTS || "/tmp") + "/mobile.png" });
 await page.getByLabel("सेटिंग्ज Settings").click();
+assert.equal(await page.inputValue("#game-mode"), "classic");
+assert(await page.isHidden("#round-limit"));
+await page.selectOption("#game-mode", "quick");
+await page.selectOption("#round-limit", "20");
 await page.selectOption("#total", "2");
 await page.selectOption("#human", "2");
 await page.locator("footer button").first().click();
@@ -98,6 +102,7 @@ await page.getByText("Game over", { exact: true }).waitFor({ timeout: 15000 });
 const end = await page.evaluate(() => JSON.parse(localStorage["mum-v1"]));
 assert.equal(end.over, true);
 assert.equal(end.round, 20);
+assert.equal(end.roundLimit, 20);
 assert.equal(end.owners[4], 1);
 assert.equal(end.players[1].cash, 13600);
 assert.equal(
@@ -105,4 +110,23 @@ assert.equal(
   2,
 );
 console.log("Bot resumed, purchased and tied on net worth at round 20");
+await page.evaluate(() => {
+  const g = JSON.parse(localStorage["mum-v1"]);
+  delete g.roundLimit;
+  localStorage["mum-v1"] = JSON.stringify(g);
+});
+await page.reload();
+await page.click("#roll");
+await page.getByText("Continue in Classic").click();
+await page.reload();
+await page.waitForSelector("#roll:enabled");
+const resumed = await page.evaluate(() => JSON.parse(localStorage["mum-v1"]));
+assert.equal(resumed.round, 21);
+assert.equal(resumed.roundLimit, null);
+assert.equal(resumed.over, false);
+for (const k of ["players", "owners", "levels", "loans"])
+  assert.deepEqual(resumed[k], end[k]);
+console.log(
+  "Legacy match resumed in Classic round 21 without resetting assets",
+);
 await browser.close();

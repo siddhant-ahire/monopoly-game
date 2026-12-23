@@ -90,7 +90,9 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
   await t.test(
     "Capacity, normalized code, duplicate join, full vs missing, host only resize",
     async () => {
-      for (const capacity of [1, 5, "3"])
+      for (const roundLimit of [0, -1, 25, 101, "30", false])
+        await a.post("create", { roundLimit }, 400);
+      for (const capacity of [1, 11, "3"])
         await a.post("create", { capacity }, 400);
       ({ code } = await a.post("create", { capacity: 2 }));
       assert.match(code, /^[0-9A-F]{10}$/);
@@ -175,4 +177,46 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
     assert.equal((await b.post("session")).room, undefined);
     await d.post("join", { code }, 404);
   });
+  await t.test(
+    "Ten concurrent players share a 12 × 12 board and synchronize their first roll",
+    async () => {
+      for (const size of [7, 13, "10", 8.5])
+        await a.post("create", { size }, 400);
+      const { code } = await a.post("create", { capacity: 10, size: 12 });
+      const roster = [
+        a,
+        b,
+        c,
+        d,
+        ...Array.from({ length: 6 }, (_, i) => client("New" + i)),
+      ];
+      const streams = [await a.events()];
+      for (const p of roster.slice(1)) {
+        if (streams.length >= 4) await p.register();
+        await p.post("join", { code });
+        streams.push(await p.events());
+      }
+      const states = await Promise.all(
+        streams.map((events) =>
+          events(
+            "state",
+            (s) => s.online.length === 10 && s.online.every(Boolean),
+          ),
+        ),
+      );
+      assert.deepEqual(
+        states.map((s) => s.seat),
+        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      );
+      assert(
+        states.every((s) => s.game.size === 12 && s.game.owners.length === 44),
+      );
+      await a.post("move", { code, action: "roll", rev: 0 });
+      const next = await Promise.all(
+        streams.map((events) => events("state", (s) => s.game.rev === 1)),
+      );
+      for (const state of next) assert.deepEqual(state.game, next[0].game);
+      await a.post("leave", { code });
+    },
+  );
 });

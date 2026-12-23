@@ -318,43 +318,67 @@ for (let [x, z] of [
   }
   g.rotation.y = x * 0.09;
 }
-tiles.forEach(({ mr, en, type, color, price }, i) => {
-  let x = Math.max(-4, Math.min(4, Math.abs(i - 12) - 8)),
-    z = Math.max(-4, Math.min(4, Math.abs(i - 20) - 8));
-  let g = group(scene, x * 1.12, 0, z * 1.295);
-  cells.push(g);
-  const base = box(g, "#fffcef", 1.106, 0.23, 1.277, 0, 0.024, 0, 0.055);
-  const stripe =
-    price && box(g, color, 1.065, 0.035, 0.118, 0, 0.139, -0.551, 0.017);
-  let m = model(g, type, i);
-  m.position.set(0, 0.147, -0.272);
-  m.scale.setScalar(0.713);
-  m.rotation.y = -0.32;
-  let marker = group(g, -0.405, 0.15, -0.3);
-  markers.push({ marker, base, stripe, original: base.material });
-  flat(
-    g,
-    ink((a) => {
-      a.fillStyle = navy;
-      function write(str, size, y, font = "Mukta") {
-        a.font = "800 " + size + "px " + font;
-        a.fillText(str, 256, y, 492);
-      }
-      write(mr, 83, price ? 328 : 392);
-      write(en, 60, price ? 402 : 469, "Outfit");
-      if (price) write(money(price), 65, 476, "Outfit");
-      if (type === "chance" || !i) {
-        a.fillStyle = i ? "#eb4280" : "#06a474";
-        write(i ? "?" : "←", 236, 254, "Outfit");
-      }
-    }),
-    1.09,
-    1.26,
-    0,
-    0.145,
-    0,
-  );
-});
+let edge = 8;
+function buildCells() {
+  for (const cell of cells) {
+    scene.remove(cell);
+    const label = cell.children.at(-1);
+    label.material.map.dispose();
+    label.material.dispose();
+    label.geometry.dispose();
+  }
+  cells.length = markers.length = 0;
+  edge = tiles.length / 4;
+  board.dataset.size = edge + 1;
+  const scale = 9 / (edge + 1);
+  tiles.forEach(({ mr, en, type, color, price }, i) => {
+    const x = T.MathUtils.clamp(
+      Math.abs(i - 1.5 * edge) - edge,
+      -edge / 2,
+      edge / 2,
+    );
+    const z = T.MathUtils.clamp(
+      Math.abs(i - 2.5 * edge) - edge,
+      -edge / 2,
+      edge / 2,
+    );
+    const g = group(scene, x * 1.12 * scale, 0, z * 1.295 * scale);
+    g.scale.setScalar(scale);
+    cells.push(g);
+    const base = box(g, "#fffcef", 1.106, 0.23, 1.277, 0, 0.024, 0, 0.055);
+    const stripe =
+      price && box(g, color, 1.065, 0.035, 0.118, 0, 0.139, -0.551, 0.017);
+    let m = model(g, type, i);
+    m.position.set(0, 0.147, -0.272);
+    m.scale.setScalar(0.713);
+    m.rotation.y = -0.32;
+    let marker = group(g, -0.405, 0.15, -0.3);
+    markers.push({ marker, base, stripe, original: base.material });
+    flat(
+      g,
+      ink((a) => {
+        a.fillStyle = navy;
+        function write(str, size, y, font = "Mukta") {
+          a.font = "800 " + size + "px " + font;
+          a.fillText(str, 256, y, 492);
+        }
+        write(mr, 83, price ? 328 : 392);
+        write(en, 60, price ? 402 : 469, "Outfit");
+        if (price) write(money(price), 65, 476, "Outfit");
+        if (type === "chance" || !i) {
+          a.fillStyle = i ? "#eb4280" : "#06a474";
+          write(i ? "?" : "←", 236, 254, "Outfit");
+        }
+      }),
+      1.09,
+      1.26,
+      0,
+      0.145,
+      0,
+    );
+  });
+}
+buildCells();
 for (let [k, c] of [
   [-1, "#22519e"],
   [1, "#ff6746"],
@@ -401,53 +425,63 @@ const promenade = group(scene);
 promenade.quaternion.copy(cam.quaternion);
 const extent = 5.73,
   bottom = 6.24;
-const stops = cells.map(
-  ({ position: { x, z } }) =>
-    new T.Vector3(
-      Math.abs(x) > 4 ? Math.sign(x) * extent : x,
-      z > 5 ? -bottom : z < -5 ? extent : -z * 0.848,
+let stops = [];
+function track() {
+  stops = cells.map(({ position: { x, z } }, i) => {
+    const horizontal = Math.floor(i / edge) % 2 === 0;
+    return new T.Vector3(
+      !horizontal || i % edge === 0 ? Math.sign(x) * extent : x,
+      horizontal || i % edge === 0 ? (z > 0 ? -bottom : extent) : -z * 0.848,
       5,
-    ),
-);
-const route = ink(
-  (a) => {
-    a.translate(1024, 1024);
-    a.scale(2048 / 13.6, -2048 / 13.6);
-    a.beginPath();
-    a.roundRect(-extent, -bottom, extent * 2, extent + bottom, 0.32);
-    for (const [width, color] of [
-      [0.47, "#97bed6"],
-      [0.42, "#effaff"],
-      [0.3, "#c2dfed"],
-      [0.045, "#fff"],
-    ]) {
-      a.strokeStyle = color;
-      a.lineWidth = width;
-      if (width < 0.1) a.setLineDash([0.15, 0.1]);
-      a.stroke();
-    }
-    for (const { x, y } of stops) {
-      for (const [radius, color] of [
-        [0.113, "#fff"],
-        [0.065, "#729eba"],
+    );
+  });
+  return ink(
+    (a) => {
+      a.translate(1024, 1024);
+      a.scale(2048 / 13.6, -2048 / 13.6);
+      a.beginPath();
+      a.roundRect(-extent, -bottom, extent * 2, extent + bottom, 0.32);
+      for (const [width, color] of [
+        [0.47, "#97bed6"],
+        [0.42, "#effaff"],
+        [0.3, "#c2dfed"],
+        [0.045, "#fff"],
       ]) {
-        a.fillStyle = color;
-        a.beginPath();
-        a.arc(x, y, radius, 0, Math.PI * 2);
-        a.fill();
+        a.strokeStyle = color;
+        a.lineWidth = width;
+        if (width < 0.1) a.setLineDash([0.15, 0.1]);
+        a.stroke();
       }
-    }
-  },
-  2048,
-  2048,
+      for (const { x, y } of stops) {
+        for (const [radius, color] of [
+          [0.113, "#fff"],
+          [0.065, "#729eba"],
+        ]) {
+          a.fillStyle = color;
+          a.beginPath();
+          a.arc(x, y, radius, 0, Math.PI * 2);
+          a.fill();
+        }
+      }
+    },
+    2048,
+    2048,
+  );
+}
+const road = mesh(
+  promenade,
+  new T.PlaneGeometry(13.6, 13.6),
+  track(),
+  0,
+  0,
+  -6,
 );
-const road = mesh(promenade, new T.PlaneGeometry(13.6, 13.6), route, 0, 0, -6);
 road.castShadow = road.receiveShadow = false;
 
 const walkers = people.map((color, i) => {
   const root = group(promenade),
     body = group(root, 0, -0.09, 0);
-  const skin = ["#f8ae77", "#c97e4f", "#ffbc86", "#e79860"][i];
+  const skin = ["#f8ae77", "#c97e4f", "#ffbc86", "#e79860"][i % 4];
   const hair = "#362039";
   const disc = ball(root, color, 1, 0, -0.416, -0.09);
   disc.scale.set(0.304, 0.076, 0.14);
@@ -552,7 +586,19 @@ function positionLabels() {
         ...neighbours.map((o) => o.left - item.w - 2),
       ),
     );
-    const { tag, left, top } = item;
+    const { tag, left } = item;
+    const occupied = items.slice(0, i);
+    while (
+      occupied.some(
+        (o) =>
+          Math.abs(o.top - item.top) < item.h + 1 &&
+          o.left < left + item.w + 1 &&
+          left < o.left + o.w + 1,
+      )
+    ) {
+      item.top += item.y > size / 2 ? -item.h - 2 : item.h + 2;
+    }
+    const top = item.top;
     tag.style.transform = "translate(" + left + "px," + top + "px)";
   }
 }
@@ -591,7 +637,7 @@ function stopPose(players, i) {
   const count = here.length;
   const offset = here.indexOf(player) - (count - 1) / 2;
   const position = stops[player.pos].clone();
-  const corner = player.pos % 8 === 0;
+  const corner = player.pos % edge === 0;
   const horizontal = Math.abs(position.y) >= extent;
   const pointer = horizontal
     ? new T.Vector3(
@@ -611,12 +657,14 @@ function stopPose(players, i) {
     : (Math.sign(position.x) * Math.PI) / 2;
   let size = 1;
   if (corner && count > 1) {
-    size = 0.96;
+    size = count > 5 ? 0.75 : 0.96;
     position.x =
       Math.sign(position.x) * (6.01 - (count - 1) * 0.35) + offset * 0.7;
   } else if (count > 1) {
-    size = count > 2 ? 0.51 : 0.83;
-    position.x += offset * (count > 2 ? 0.285 : 0.49);
+    size = count > 4 ? 0.43 : count > 2 ? 0.51 : 0.83;
+    const spacing = count > 4 ? 0.24 : count > 2 ? 0.285 : 0.49;
+    if (horizontal) position.x += offset * spacing;
+    else position.y += offset * spacing;
   }
   return { position, size, pointer, rotation };
 }
@@ -651,8 +699,8 @@ export async function walk(i, n, players, last) {
   labelsDirty = true;
   const dx = to.x - from.x,
     dy = to.y - from.y;
-  const turnOut = (n === 9 || n === 25) && Math.abs(dx) > 0.45;
-  const turnIn = (n === 0 || n === 16) && Math.abs(dx) > 0.45;
+  const turnOut = (n === edge + 1 || n === 3 * edge + 1) && Math.abs(dx) > 0.45;
+  const turnIn = (n === 0 || n === 2 * edge) && Math.abs(dx) > 0.45;
   const bend = turnOut ? stops[n - 1] : turnIn ? stops[n] : null;
   const angle =
     Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * 1.18 : dy > 0 ? 2.62 : 0.35;
@@ -699,7 +747,87 @@ const lien = ink((a) => {
   a.fillRect(232, 280, 48, 95);
 });
 lien.depthTest = false;
+const flameMaterials = people.map((color) =>
+  ink(
+    (a) => {
+      a.translate(128, 192);
+      a.shadowColor = color;
+      a.shadowBlur = 20;
+      a.fillStyle = color;
+      a.beginPath();
+      a.moveTo(0, 56);
+      a.bezierCurveTo(-118, 45, -79, -52, -65, -73);
+      a.quadraticCurveTo(-57, -32, -31, -28);
+      a.bezierCurveTo(-55, -96, 18, -105, 0, -178);
+      a.bezierCurveTo(73, -106, 26, -53, 54, -44);
+      a.quadraticCurveTo(72, -62, 68, -88);
+      a.bezierCurveTo(119, -2, 69, 54, 0, 56);
+      a.fill();
+      a.fillStyle = "#fff7bd";
+      a.beginPath();
+      a.moveTo(0, 42);
+      a.bezierCurveTo(-47, 34, -29, -14, 2, -55);
+      a.bezierCurveTo(-4, -12, 62, 15, 0, 42);
+      a.fill();
+    },
+    256,
+    256,
+  ),
+);
+const levelBadges = [1, 2, 3].map((n) =>
+  ink((a) => {
+    a.fillStyle = "#102c4a";
+    a.beginPath();
+    a.roundRect(8, 106, 496, 300, 100);
+    a.fill();
+    a.fillStyle = "white";
+    a.font = "800 264px Outfit";
+    a.fillText("L" + n, 256, 346);
+  }),
+);
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+function addFlames(border, owner, level, index) {
+  const badge = mesh(
+    border,
+    geos.badge,
+    levelBadges[level - 1],
+    0.302,
+    0.32,
+    -0.245,
+  );
+  badge.quaternion.copy(cam.quaternion);
+  badge.renderOrder = 4;
+  badge.material.depthTest = false;
+  badge.castShadow = false;
+  for (const x of [-1, 1])
+    for (const z of [-1, 1]) {
+      const f = mesh(
+        border,
+        (geos.flame ??= new T.PlaneGeometry(1, 1)),
+        flameMaterials[owner],
+        x * 0.49,
+        0.05,
+        z * 0.57,
+      );
+      f.quaternion.copy(cam.quaternion);
+      f.castShadow = f.receiveShadow = false;
+      f.material.depthWrite = false;
+      f.material.depthTest = false;
+      f.renderOrder = 3;
+      f.userData.phase = index * 3 + x + z * 2;
+      f.userData.level = level;
+      markers[index].flames.push(f);
+    }
+}
 export function sync(players, owners, levels, labels = [], loans = []) {
+  if (tiles.length !== cells.length) {
+    buildCells();
+    road.material.map.dispose();
+    road.material.dispose();
+    road.material = track();
+  }
+  board.dataset.rentLevels = levels.map((l, n) => (loans[n] ? 0 : l)).join("");
+
   layout(players);
   tags.forEach((tag, i) => {
     tag.hidden = !walkers[i].root.visible;
@@ -713,6 +841,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
     if (g.name === key) return;
     g.name = key;
     g.clear();
+    markers[i].flames = [];
     base.material = owner == null ? original : tinted[owner];
     if (stripe) stripe.visible = owner == null;
     if (owner == null) return;
@@ -732,7 +861,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
         0.012,
       );
     }
-    box(border, color, 1.06, 0.045, 0.105, 0, 0.011, -0.535, 0.014);
+    box(border, tiles[i].color, 0.87, 0.045, 0.093, 0, 0.014, -0.535, 0.014);
     const badge = mesh(
       border,
       (geos.badge ??= new T.PlaneGeometry(0.386, 0.421)),
@@ -751,18 +880,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
       lock.renderOrder = 3;
       lock.castShadow = false;
     }
-    for (let j = 0; j < levels[i]; j++)
-      box(
-        border,
-        color,
-        0.135,
-        0.13,
-        0.16,
-        0.392,
-        0.07 + j * 0.13,
-        -0.25,
-        0.02,
-      );
+    if (!loans[i] && levels[i]) addFlames(border, owner, levels[i], i);
   });
 }
 const dice = [-1, 1].map((k, i) => {
@@ -858,6 +976,18 @@ export function interact(click) {
     cells.forEach(
       (g) => (g.position.y += ((g === hover ? 0.1 : 0) - g.position.y) * 0.23),
     );
+    for (const marker of markers)
+      for (const f of marker.flames || []) {
+        const { phase, level } = f.userData;
+        const t = now * 0.008 + phase;
+        const pulse = motionPreference.matches
+          ? 0
+          : 0.13 * Math.sin(t) + 0.08 * Math.cos(t * 2.4);
+        const h = (0.13 + level * 0.115) * (1 + pulse);
+        f.position.y = 0.02 + h * 0.45;
+        f.scale.set(0.12 + 0.056 * level, h, 1);
+        f.rotation.z = pulse * 0.85;
+      }
     boats.forEach((g, i) => {
       g.rotation.z = 0.07 * Math.sin(now * 0.002 + i);
       g.position.y = 0.02 * Math.sin(now * 0.003 + i);
