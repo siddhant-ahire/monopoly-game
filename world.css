@@ -1,0 +1,197 @@
+#lobby .world-picker,
+.world-picker {
+  width: 100%;
+  margin: 14px 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  background: linear-gradient(115deg, #073762, #106d91);
+  color: white;
+  padding: 13px;
+  border-radius: 16px;
+  font-size: 17px;
+  box-shadow: 0 4px #062947;
+}
+.world-picker span {
+  overflow-wrap: anywhere;
+}
+.world-picker small {
+  color: #caf6ff;
+  margin-top: 4px;
+}
+.world-picker svg:first-child {
+  color: #ffdf63;
+}
+.world-dialog {
+  padding: 22px;
+  width: min(94vw, 486px);
+  max-height: 92dvh;
+  overflow: auto;
+}
+.world-dialog header {
+  position: static;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  font-size: 24px;
+  display: flex;
+  justify-content: space-between;
+}
+.world-dialog header button {
+  width: 37px;
+  height: 37px;
+  font-size: 25px;
+  padding: 0;
+  border-radius: 50%;
+}
+.world-dialog label {
+  display: block;
+  margin: 13px 0;
+  font-size: 16px;
+}
+.world-dialog select,
+.world-dialog input {
+  display: block;
+  width: 100%;
+  font:
+    600 16px Outfit,
+    Mukta,
+    sans-serif;
+  color: #15345b;
+  border: 1px solid #d2e4f7;
+  background: #f1f7ff;
+  border-radius: 11px;
+  padding: 9px;
+  margin-top: 4px;
+}
+.world-dialog .world-apply {
+  background: #1065de;
+  color: white;
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  margin: 12px 0 18px;
+}
+.world-summary {
+  font-size: 15px;
+  color: #115c6c;
+  background: #dcf7f3;
+  border-radius: 12px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.world-chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.world-chips button {
+  padding: 7px 11px;
+  font: 700 14px Outfit;
+  border-radius: 18px;
+  background: #e7f1ff;
+  box-shadow: none;
+  color: #1150ab;
+}
+.world-chips button:hover {
+  background: #ffdf63;
+}
+.world-dialog a {
+  color: #1356a3;
+}
+#board.world #logo small {
+  width: 43%;
+  letter-spacing: 0.14cqw;
+  overflow-wrap: anywhere;
+}
+body.lobby #lobby:has(.world-picker) {
+  max-height: calc(100dvh - 106px);
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  body.lobby #lobby:has(.world-picker) {
+    max-height: none;
+  }
+}
+body.world-view #brand span {
+  font-size: clamp(15px, 2vw, 23px);
+  max-width: 27vw;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+body.world-view #brand small {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+body.world-view .location {
+  overflow-wrap: anywhere;
+}
+
+#lobby .share-board, .share-board, .link-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: 700 15px Outfit, sans-serif;
+  border-radius: 12px;
+  background: #e2efff;
+  color: #1455a5;
+  box-shadow: none;
+  padding: 11px 8px;
+}
+#lobby .world-picker + .share-board, .world-picker + .share-board {
+  width: 100%;
+  margin: -4px 0 14px;
+}
+.share-board svg, .link-actions svg {
+  width: 18px;
+  height: 18px;
+}
+.picker-actions, .link-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 10px;
+  margin: 12px 0 16px;
+}
+.world-dialog .picker-actions .world-apply {
+  margin: 0;
+  padding: 12px 4px;
+  font-size: 15px;
+}
+.board-link {
+  padding: 24px;
+  width: min(94vw, 410px);
+}
+.board-link strong {
+  color: #1065de;
+  overflow-wrap: anywhere;
+  font-size: 19px;
+}
+.board-link p {
+  font: 600 15px/1.4 Outfit, sans-serif;
+  margin: 6px 0 14px;
+}
+.board-link textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  padding: 12px;
+  border: 1px solid #b7d2ee;
+  background: #f1f7ff;
+  border-radius: 12px;
+  color: #14355a;
+  font: 600 16px/1.35 Outfit, sans-serif;
+  overflow-wrap: anywhere;
+}
+.link-actions .copy-link {
+  background: #1065de;
+  color: white;
+}
+.link-actions .copy-link:has(+ [hidden]) {grid-column: 1 / -1}
+.board-link [role=status] {color: #08705c}
+.board-link .local-note {margin-top: 10px; line-height: 1.4}

@@ -11,8 +11,8 @@ import {
   exchange,
   tradeText,
   cashOut,
-  money,
-  decks,
+  formatMoney,
+  decksFor,
   transactLoan,
   loanLog,
   debt,
@@ -61,6 +61,7 @@ export function move(
   random = randomInt,
   assets = [],
 ) {
+  const money = (n) => formatMoney(n, g.edition);
   const tiles = boardFor(g),
     i = g.turn,
     p = g.players[i],
@@ -180,7 +181,7 @@ export function move(
     const amount = cashOut(g, assets);
     if (!amount) return false;
     commit();
-    log(...saleLog(assets, amount, name, name, tiles));
+    log(...saleLog(assets, amount, name, name, tiles, g.edition));
     if (g.phase === "rescue") finish();
     return true;
   }
@@ -189,7 +190,7 @@ export function move(
   if (action === "mortgage" || action === "repay") {
     const amount = transactLoan(g, action, assets, g.phase === "buy");
     if (!amount) return false;
-    log(...loanLog(action, assets, amount, name, name, tiles));
+    log(...loanLog(action, assets, amount, name, name, tiles, g.edition));
     commit();
     if (g.phase === "rescue") finish();
     return true;
@@ -197,7 +198,7 @@ export function move(
   if (action === "sell") {
     const credit = sellToBank(g, assets);
     if (!credit) return false;
-    log(...saleLog(assets, credit, name, name, tiles));
+    log(...saleLog(assets, credit, name, name, tiles, g.edition));
     commit();
     return true;
   }
@@ -212,7 +213,7 @@ export function move(
     );
     if (p.pos + steps >= tiles.length) {
       p.cash += 2000;
-      log(name + " · +₹2,000", name + " passed Start");
+      log(name + " · +" + money(2000), name + " passed Start");
     }
     p.pos = (p.pos + steps) % tiles.length;
     const n = p.pos,
@@ -236,9 +237,9 @@ export function move(
     } else if (t.type === "police") {
       p.pos = tiles.length / 4;
       p.cash -= 500;
-      log(name + " · तुरुंग −₹500", name + " went to jail");
+      log(name + " · तुरुंग −" + money(500), name + " went to jail");
     } else if (["chance", "chest"].includes(t.type)) {
-      const deck = decks[+(t.type === "chest")];
+      const deck = decksFor(g)[+(t.type === "chest")];
       g.card = deck[random(deck.length)];
       const [m, e, v] = g.card;
       p.cash += v;

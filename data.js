@@ -1,3 +1,4 @@
+import { word, symbol, events } from "./languages.js";
 export const colors = [
   "#19b4a0",
   "#fb9940",
@@ -117,12 +118,66 @@ function makeBoard(size) {
   });
 }
 const boards = new Map(sizes.map((size) => [size, makeBoard(size)]));
+const variants = new WeakMap();
 export function boardFor(g) {
-  return boards.get(g.size ?? 9);
+  const base = boards.get(g.size ?? 9);
+  const e = g.edition;
+  if (!e || e.id === "IN:1275339") return base;
+  const cached = variants.get(e);
+  if (cached?.length === base.length) return cached;
+  let slot = 0;
+  const board = base.map((tile) => {
+    if (!tile.price) return { ...tile, mr: word(e.lang, tile.en) };
+    const [en, native, model] = e.places[slot] || [
+      e.name + " · Plot " + (slot + 1),
+      e.native + " · " + word(e.lang, "Plot") + " " + (slot + 1),
+    ];
+    slot++;
+    return {
+      ...tile,
+      mr: native || en,
+      en,
+      model: model || (tile.type === "taj" ? "tower" : tile.type),
+    };
+  });
+  variants.set(e, board);
+  return board;
+}
+export let edition;
+export function bilingual(mr, en) {
+  if (!edition || edition.lang === "mr")
+    return "<span>" + mr + "<small>" + en + "</small></span>";
+  const local = (text) =>
+    String(text).replaceAll("₹", symbol(edition.currency));
+  en = local(en);
+  mr = local(mr);
+  const tile = tiles.some((t) => t.en === en && t.mr === mr);
+  const card = decks.flat().find(([m, e]) => e === en && mr.startsWith(m));
+  const key = en === "Roll die" ? "Roll Dice" : en;
+  let label = tile || card ? mr : word(edition.lang, key);
+  // Some original prompts only show the signed price in the first line.
+  const currency = symbol(edition.currency);
+  if (!tile && !card && mr.includes(currency) && !en.includes(currency)) {
+    const index = mr.indexOf(currency);
+    const sign = mr.slice(0, index).match(/[+−-]$/)?.[0] || "";
+    const amount = mr.slice(index + currency.length).match(/^-?[0-9,]+/);
+    if (amount) label += " " + sign + currency + amount[0];
+  }
+  if (/^Player [0-9]+$/.test(en) && !tile && !mr.includes(currency))
+    label = word(edition.lang, "Player") + en.slice(6);
+  if (mr.startsWith("🏆")) label = "🏆 " + label;
+  return (
+    "<span>" +
+    label +
+    (label === en ? "" : "<small>" + en + "</small>") +
+    "</span>"
+  );
 }
 // Browser view only. Server calculations always resolve the room's own board.
 export let tiles = boards.get(9);
 export function viewBoard(g) {
+  if (edition !== g.edition) decks = decksFor(g);
+  edition = g.edition;
   tiles = boardFor(g);
 }
 export function completeSet(g, n) {
@@ -141,7 +196,10 @@ export function rentLevel(g, n) {
 export function rentFor(g, n) {
   return debt(g, n) ? 0 : (boardFor(g)[n].price / 5) * 2 ** rentLevel(g, n);
 }
-export const money = (n) => "₹" + n.toLocaleString("en-IN");
+export const formatMoney = (n, board) =>
+  symbol(board?.currency) +
+  n.toLocaleString(board && board.cc !== "IN" ? "en-US" : "en-IN");
+export const money = (n) => formatMoney(n, edition);
 export const people = [
   "#ee4846",
   "#287efa",
@@ -155,7 +213,7 @@ export const people = [
   "#394862",
 ];
 
-export const decks = [
+const originalDecks = [
   [
     ["लोकलचा पास", "Local train pass", -300],
     ["लॉटरी लागली!", "Lottery win!", 1500],
@@ -169,6 +227,19 @@ export const decks = [
     ["वैद्यकीय खर्च", "Medical bill", -400],
   ],
 ];
+
+export let decks = originalDecks;
+export function decksFor({ edition: e }) {
+  if (!e || e.lang === "mr") return originalDecks;
+  const labels = events[e.lang]?.split("|");
+  return originalDecks.map((deck, i) =>
+    deck.map(([, name, value], j) => {
+      const en =
+        name === "Diwali bonus" && e.cc !== "IN" ? "Holiday bonus" : name;
+      return [labels?.[i * 4 + j] || en, en, value];
+    }),
+  );
+}
 
 // The bank uses the same valuation as the player's net worth.
 export const propertyValue = (g, n) =>
@@ -210,18 +281,25 @@ export function sellToBank(g, selection) {
   p.cash += credit;
   return credit;
 }
-export function saleLog(selection, credit, mr, en, tiles = boards.get(9)) {
+export function saleLog(
+  selection,
+  credit,
+  mr,
+  en,
+  tiles = boards.get(9),
+  region = edition,
+) {
   return [
     mr +
       " · बँकेला विकले · " +
       selection.map((n) => tiles[n].mr).join(", ") +
       " +" +
-      money(credit),
+      formatMoney(credit, region),
     en +
       " sold " +
       selection.map((n) => tiles[n].en).join(", ") +
       " to the bank for " +
-      money(credit),
+      formatMoney(credit, region),
   ];
 }
 
@@ -283,17 +361,18 @@ export function loanLog(
   mr,
   en,
   tiles = boards.get(9),
+  region = edition,
 ) {
   const repay = action === "repay";
   return [
     mr +
       (repay ? " · कर्ज फेडले −" : " · कर्ज घेतले +") +
-      money(amount) +
+      formatMoney(amount, region) +
       " · " +
       selection.map((n) => tiles[n].mr).join(", "),
     en +
       (repay ? " repaid " : " borrowed ") +
-      money(amount) +
+      formatMoney(amount, region) +
       " · " +
       selection.map((n) => tiles[n].en).join(", "),
   ];
@@ -377,7 +456,7 @@ export function tradeText(g, d, names) {
       " · " +
       [
         ...side.cards.map((n) => board[n][lang]),
-        ...(side.cash ? [money(side.cash)] : []),
+        ...(side.cash ? [formatMoney(side.cash, g.edition)] : []),
       ].join(" + ");
     return part(g.turn, d.give) + " ⇄ " + part(d.to, d.take);
   });

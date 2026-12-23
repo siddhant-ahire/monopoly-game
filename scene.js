@@ -1,6 +1,10 @@
+import { propertyArt, miniature } from "./landmarks.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { tiles, people, money, diceCount } from "./data";
+import { edition as gameEdition, tiles as gameTiles, people, formatMoney, diceCount, boardFor } from "./data";
+// A room preview only changes the scene. The lobby keeps its English UI.
+let edition = gameEdition;
+let tiles = gameTiles;
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-6.35, 6.35, 6.75, -6.85, 0.1, 100);
 cam.position.set(0, 16, 10);
@@ -97,7 +101,7 @@ const navy = "#183358",
 box(scene, "#183e68", 10.24, 0.34, 11.8, 0, -0.35, 0, 0.16);
 box(scene, "#3e7795", 10.16, 0.15, 11.72, 0, -0.16, 0, 0.07);
 box(scene, "#3bc9da", 7.9, 0.15, 9.1, 0, -0.11, 0);
-flat(
+const sea = flat(
   scene,
   ink(
     (a) => {
@@ -147,9 +151,15 @@ function palm(p, x, z, s = 1) {
     leaf.rotation.z = i % 2 ? 0.4 : -0.35;
   }
 }
+function ring(p, color, radius, width, x, y, z, arc = Math.PI * 2) {
+  const key = ["ring", radius, width, arc];
+  return mesh(p, geos[key] ??= new T.TorusGeometry(radius, width, 6, 24, arc), color, x, y, z);
+}
+const shapes = { box, cyl, ball, ring };
 function model(p, type, i = 0) {
   let g = group(p),
     c = [gold, "#fd7945", "#65badf", "#ef8878", "#81d6c9"][i % 5];
+  if (miniature(g, type, shapes)) return g;
   function building(x, z, w, h, col, rows = 3) {
     box(g, col, w, h, 0.26, x, h / 2, z, 0.012);
     for (let k = 0; k < rows; k++)
@@ -165,7 +175,33 @@ function model(p, type, i = 0) {
       );
     box(g, cream, w + 0.035, 0.045, 0.3, x, h, z);
   }
-  if (type === "gate" || type === "fort") {
+  if (type === "spire") {
+    for(let j=-1;j<=1;j++) building(j*.24,0,.25,j===0?.96:.56,"#a7cee4",6);
+    for(let i=0;i<3;i++)box(g,cream,.4-i*.11,.115,.29,.0,.78+i*.115,0);
+    cyl(g,navy,.027,.31,0,1.18,0,.006);
+  } else if(type === "lattice") {
+    const metal=edition?.cc==="JP" ? red : "#895533";
+    for(const side of [-1,1]){
+      box(g,metal,.09,.61,.14,.213*side,.26,0).rotation.z=side*.41;
+      box(g,metal,.064,.54,.12,.065*side,.77,0).rotation.z=side*.18;
+    }
+    for(const [h,w] of [[.29,.62],[.55,.36],[.94,.18]])box(g,cream,w,.057,.22,0,h,0);
+    cyl(g,metal,.037,.28,0,1.12,0,.005);
+  } else if(type==="lighthouse"){
+    cyl(g,white,.2,.75,0,.375,0,.12);
+    for(const y of [.21,.48])cyl(g,red,.19-(y-.21)*.11,.12,0,y,0);
+    cyl(g,navy,.19,.08,0,.76,0);
+    cyl(g,gold,.1,.14,0,.87,0);
+    cyl(g,red,.18,.15,0,1,0,0);
+  } else if(type==="palace"){
+    box(g,cream,.97,.15,.45,0,.075,0);
+    for(let row=0;row<2;row++){
+      const w=.86-row*.23,y=.15+row*.34;
+      box(g,red,w,.23,.33,0,y+.115,0);
+      for(let j=-2;j<=2;j++)box(g,navy,.075,.15,.03,j*w*.18,y+.095,.18);
+      for(let k=0;k<3;k++)box(g,k?gold:"#d58b20",w+.23-k*.19,.065,.56-k*.13,0,y+.23+.064*k,0);
+    }
+  } else if (type === "gate" || type === "fort") {
     let sand = type === "gate" ? "#edac52" : "#be7742";
     for (let j of [-1, 1]) {
       box(g, sand, 0.25, 0.57, 0.31, j * 0.28, 0.285, 0);
@@ -189,7 +225,7 @@ function model(p, type, i = 0) {
 
     let arch = mesh(
       g,
-      new T.TorusGeometry(0.157, 0.036, 8, 24, Math.PI),
+      (geos.arch ??= new T.TorusGeometry(0.157, 0.036, 8, 24, Math.PI)),
       "#ffdd95",
       0,
       0.303,
@@ -282,18 +318,43 @@ for (let j = -6; j <= 6; j++) {
 }
 box(harbour, "#ffda91", 6.85, 0.24, 1.1, 0, 0.04, -2.98, 0.12);
 box(harbour, "#c48451", 6.75, 0.095, 1.13, 0, 0.07, -2.98);
-for (let [type, x, s] of [
+const monuments = group(harbour);
+function skyline() {
+  monuments.clear();
+  const id = edition?.id || "";
+  const seed = [...id].reduce((n,c)=>n+c.charCodeAt(0),0);
+  const local = !!id && id !== "IN:1275339";
+  sea.material.color.set(local ? ["#ffd4f0","#cce3ff","#b5ffd9","#ffdfb8","#c7cbff"][seed%5] : "#ffffff");
+  for (let [type, x, s] of [
   ["gate", 0, 2.04],
   ["taj", -1.91, 1.68],
   ["tower", 1.5, 1.55],
   ["house", 2.45, 1.6],
 ]) {
-  let g = model(harbour, type);
+  const place = edition?.places.find(p=>p[2]);
+  if (local) {
+    type = x === 0 ? place?.[2] || "tower" : ["house","tower","park","tower","fort"][(seed+Math.round((x+3)*3))%5];
+    if (id === "preview") type = x === 0 ? "lattice" : x < 0 ? "palace" : x < 2 ? "spire" : "tower";
+    if (id === "GB:2643743") {
+      type = x === 0 ? "clock" : x < 0 ? "wheel" : x < 2 ? "bridge" : "tower";
+      if (x === 0) s = 1.54;
+      if (x < 0) s = 1.45;
+    }
+    if(x === 0 && id === "US:5128581") type = "spire";
+    if(x === 0 && (id === "JP:1850147" || id === "FR:2988507")) type = "lattice";
+    if(x === 0 && edition.cc === "CN") type = "palace";
+    if(x === 0 && id === "IN:1264527") type = "lighthouse";
+    if(x === 0 && id === "IN:1277333") type = "fort";
+  }
+  let g = model(monuments,type,local ? seed%5 : 0);
   g.position.set(x, 0.16, -2.42);
+  if (type === "lattice" || type === "spire") s *= 0.70;
   g.scale.set(s, s * 1.24, s);
   g.rotation.x = -0.38;
   g.rotation.y = x * -0.07;
 }
+}
+skyline();
 for (let x of [-3.08, -1.03, 1, 2.01, 3.05]) {
   let g = group(harbour, x, 0.16, -2.56);
   palm(g, 0, 0, 1.5);
@@ -319,8 +380,63 @@ for (let [x, z] of [
   }
   g.rotation.y = x * 0.09;
 }
+
+// Fit the projected silhouette above both lines of text, including tall spires.
+function fitMiniature(root, key) {
+  root.rotation.set(key === "stadium" ? 0 : -0.38, -0.24, 0);
+  const bounds = new T.Box2();
+  const point = new T.Vector3(), projected = new T.Vector2();
+  function measure(node, transform) {
+    node.updateMatrix();
+    const matrix = new T.Matrix4().multiplyMatrices(transform, node.matrix);
+    const geo = node.geometry;
+    if (geo) {
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const {min,max} = geo.boundingBox;
+      for (const x of [min.x,max.x])
+        for (const y of [min.y,max.y])
+          for (const z of [min.z,max.z]) {
+            point.set(x,y,z).applyMatrix4(matrix);
+            bounds.expandByPoint(projected.set(point.x,point.z-point.y*cam.position.z/cam.position.y));
+          }
+    }
+    for (const child of node.children) measure(child, matrix);
+  }
+  const tilt = new T.Matrix4().makeRotationFromEuler(root.rotation).scale(root.scale);
+  for (const child of root.children) measure(child, tilt);
+  const size = bounds.getSize(new T.Vector2());
+  const center = bounds.getCenter(new T.Vector2());
+  const scale = Math.min(.96/size.x, .65/size.y, .97);
+  root.scale.multiplyScalar(scale);
+  root.position.x = -center.x * scale;
+  root.position.z = -.295 - center.y * scale;
+}
 let edge = 8;
-function buildCells() {
+function buildCells(lobby = false, linked = false) {
+  const local = edition && edition.id !== "IN:1275339";
+  const preview = edition?.id === "preview";
+  const title = local ? edition.native : "मुंबई व्यापार";
+  const en = local ? edition.name+" Tycoon" : "Mumbai Tycoon";
+  board.dataset.edition = edition?.id || "IN:1275339";
+  board.classList.toggle("world", !!local);
+  const home = preview || lobby;
+  document.body.classList.toggle("world-home", home);
+  document.body.classList.toggle("world-view", !!local && !home);
+  const brand = linked ? en : "World Tycoon";
+  document.title = home ? brand : title+" · "+en;
+  for(const el of document.querySelectorAll("#brand span, #logo")){
+    const sub=document.createElement("small");
+    if (home && el.parentElement.id === "brand") {
+      el.textContent = brand;
+      continue;
+    }
+    sub.textContent = preview ? "195 COUNTRIES" : en.toUpperCase();
+    el.replaceChildren(title,sub);
+    if (el.id==="logo") {
+      el.style.fontSize = local ? Math.min(7,69/Array.from(title).length)+"cqw" : "";
+      if(local && en.length>22)sub.style.fontSize="1.45cqw";
+    }
+  }
   for (const cell of cells) {
     scene.remove(cell);
     const label = cell.children.at(-1);
@@ -336,6 +452,7 @@ function buildCells() {
   const innerScale = Math.min(1, (scale * (edge - 1)) / 7);
   harbour.scale.setScalar(innerScale);
   board.style.setProperty("--harbour-scale", innerScale);
+  const art = propertyArt(tiles, edition?.id);
   tiles.forEach(({ mr, en, type, color, price }, i) => {
     const x = T.MathUtils.clamp(
       Math.abs(i - 1.5 * edge) - edge,
@@ -351,10 +468,13 @@ function buildCells() {
     g.scale.setScalar(scale);
     cells.push(g);
     box(g, price ? color : "#fffcef", 1.106, 0.23, 1.277, 0, 0.024, 0, 0.055);
-    let m = model(g, type, i);
+    const m = model(g, art[i] || type, i);
     m.position.set(0, 0.147, -0.272);
-    m.scale.setScalar(0.713);
-    m.rotation.y = -0.32;
+    if (price) fitMiniature(m, art[i]);
+    else {
+      m.scale.setScalar(0.713);
+      m.rotation.y = -0.32;
+    }
     let marker = group(g, -0.405, 0.15, -0.3);
     markers.push({ marker });
     flat(
@@ -377,9 +497,19 @@ function buildCells() {
           a.font = "800 " + size + "px " + font;
           a.fillText(str, 256, y, 492);
         }
-        write(mr, 83, price ? 328 : 392);
-        write(en, 60, price ? 402 : 469, "Outfit");
-        if (price) write(money(price), 65, 476, "Outfit");
+        if (local && mr === en && en.length > 11) {
+          const words = en.split(" ");
+          const split = words.length > 1 ? Math.ceil(words.length/2) : 0;
+          if (split) {
+            write(words.slice(0,split).join(" "),72,328,"Outfit");
+            write(words.slice(split).join(" "),65,402,"Outfit");
+          } else write(en,77,364,"Outfit");
+        } else if (local && mr === en) write(en,86,368,"Outfit");
+        else {
+          write(mr, 83, price ? 328 : 392);
+          write(en, 60, price ? 402 : 469, "Outfit");
+        }
+        if (price) write(formatMoney(price, edition), 65, 476, "Outfit");
         if (type === "chance" || !i) {
           a.fillStyle = i ? "#eb4280" : "#06a474";
           write(i ? "?" : "←", 236, 254, "Outfit");
@@ -394,6 +524,7 @@ function buildCells() {
   });
 }
 buildCells();
+const deckLabels=[];
 for (let [k, c] of [
   [-1, "#22519e"],
   [1, "#ff6746"],
@@ -403,7 +534,7 @@ for (let [k, c] of [
   g.userData.deck = k;
   for (let j = 0; j < 5; j++)
     box(g, j % 2 ? cream : c, 1.39, 0.05, 1.82, 0, j * 0.052, 0, 0.023);
-  flat(
+  const face = flat(
     g,
     ink((a) => {
       a.strokeStyle = "#fff3cc";
@@ -413,7 +544,7 @@ for (let [k, c] of [
       a.stroke();
       a.fillStyle = white;
       a.font = "800 78px Mukta";
-      a.fillText(k < 0 ? "संधी" : "खजिना", 256, 377);
+      if (edition?.lang !== "en") a.fillText(k < 0 ? "संधी" : "खजिना", 256, 377);
       a.font = "bold 44px Outfit";
       a.fillText(k < 0 ? "CHANCE" : "TREASURE", 256, 446);
       if (k < 0) {
@@ -428,6 +559,7 @@ for (let [k, c] of [
     0.236,
     0,
   );
+  deckLabels.push([face,k<0?"chance":"chest"]);
   if (k > 0) {
     let m = model(g, "chest");
     m.position.set(0, 0.24, -0.24);
@@ -850,14 +982,32 @@ function addFlames(border, level) {
   ring.castShadow = ring.receiveShadow = false;
   ring.renderOrder = 3;
 }
-export function sync(players, owners, levels, labels = [], loans = []) {
-  if (tiles.length !== cells.length) {
-    buildCells();
-    arrangeDice();
-    road.material.map.dispose();
-    road.material.dispose();
-    road.material = track();
+function displayBoard(nextTiles, nextEdition, lobby = false, linked = false) {
+  if (tiles === nextTiles) return;
+  tiles = nextTiles;
+  edition = nextEdition;
+  buildCells(lobby, linked);
+  skyline();
+  for (const [face,type] of deckLabels) {
+    const tex=face.material.map,ctx=tex.image.getContext("2d");
+    ctx.clearRect(36,302,440,90);
+    ctx.fillStyle=white;
+    ctx.font="800 72px Mukta, sans-serif";
+    if (edition?.lang !== "en") ctx.fillText(tiles.find(t=>t.type===type).mr,256,372,428);
+    tex.needsUpdate=true;
   }
+  arrangeDice();
+  road.material.map.dispose();
+  road.material.dispose();
+  road.material = track();
+}
+
+export function previewBoard(selected, size, linked = false) {
+  displayBoard(boardFor({edition: selected, size}), selected, true, linked);
+}
+
+export function sync(players, owners, levels, labels = [], loans = []) {
+  displayBoard(gameTiles, gameEdition);
   board.dataset.rentLevels = levels.map((l, n) => (loans[n] ? 0 : l)).join("");
 
   layout(players);

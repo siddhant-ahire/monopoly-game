@@ -1,3 +1,4 @@
+import { bilingual as bi } from "./data.js";
 import {
   tiles,
   funding,
@@ -10,7 +11,6 @@ import {
 } from "./data";
 import { createElement, Landmark } from "lucide";
 import "./bank.css";
-const bi = (mr, en) => `<span>${mr}<small>${en}</small></span>`;
 export function offer(g) {
   const { maximum, price, cash, gap, assets } = funding(g);
   const enough = maximum >= price;

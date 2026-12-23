@@ -1,3 +1,4 @@
+import { catalogue, editionFor, resolveBoard } from "./world-server.mjs";
 import {
   sizes,
   seats,
@@ -120,7 +121,7 @@ function broadcast(r) {
   r.streams.forEach((stream, i) =>
     send(stream?.res, {
       type: "state",
-      game: r.game,
+      game: r.game.edition ? { ...r.game, edition: undefined } : r.game,
       music: musicSnapshot(r, now),
       users: r.users,
       capacity: r.capacity,
@@ -182,6 +183,15 @@ export async function api(req, res, next) {
   };
   const error = (message, status = 400) => reply({ error: message }, status);
   try {
+    if (req.method === "GET" && (path === "world" || path.startsWith("world/"))) {
+      const key = path.slice(6);
+      const value = key.startsWith("resolve?")
+        ? resolveBoard(new URLSearchParams(key.slice(8)))
+        : !key ? catalogue() : key.includes(":") ? editionFor(key) : catalogue(key)?.list;
+      if (!value) return error("Unknown board", 404);
+      res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "public, max-age=3600" });
+      return res.end(JSON.stringify(value));
+    }
     const token = req.headers.cookie?.match(/(?:^|; *)mt=([a-f0-9]+)/)?.[1];
     const session = sessions.get(token);
     const user = session?.exp > Date.now() ? session.user : null;
@@ -239,6 +249,7 @@ export async function api(req, res, next) {
       return reply({
         user,
         room: room?.code,
+        edition: room?.game.edition,
         ice: user ? JSON.parse(process.env.ICE_SERVERS || "[]") : [],
       });
     if (["register", "login"].includes(path)) {
@@ -323,6 +334,8 @@ export async function api(req, res, next) {
         return error(
           "प्रत्येकाची सुरुवातीची रक्कम तपासा · Check each starting budget",
         );
+      const edition = b.edition == null ? null : editionFor(b.edition);
+      if (b.edition != null && !edition) return error("Unknown board");
       const size = b.size ?? 9;
       const roundLimit = b.roundLimit ?? null;
       if (roundLimit !== null && !quickRounds.includes(roundLimit))
@@ -343,7 +356,7 @@ export async function api(req, res, next) {
         music: { videoId: null, playing: false, position: 0, rev: 0 },
         startingCash,
         budgets,
-        game: fresh(1, size, roundLimit, budgets[0]),
+        game: { ...fresh(1, size, roundLimit, budgets[0]), ...(edition && { edition }) },
         last: Date.now(),
         epoch: 0,
       });

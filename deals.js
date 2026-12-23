@@ -1,3 +1,5 @@
+import { symbol } from "./languages.js";
+import { bilingual as bi, formatMoney } from "./data.js";
 import {
   defaultBudget,
   validBudget,
@@ -15,7 +17,6 @@ import {
 } from "./data";
 import "./deals.css";
 import { loanDialog } from "./bank";
-const bi = (m, e) => `<span>${m}<small>${e}</small></span>`;
 export const boardPicker = (size) =>
   `<label class="seats">${bi("पटाचा आकार", "Board size")}<select id="board-size" aria-label="Board size">${sizes.map((n) => `<option value="${n}" ${n === size ? "selected" : ""}>${n} × ${n}</option>`).join("")}</select></label>`;
 function promptDialog(title, ok, back, content, setup) {
@@ -88,7 +89,7 @@ export function offerDialog(g, names, online) {
     kind,
   ) => `<fieldset data-side="${kind}" style="--player:${people[j]}">
  <legend>${bi((kind === "give" ? "तुम्ही द्याल" : "तुम्हाला मिळेल") + " · " + names[j], kind === "give" ? "You give" : "You receive")}</legend>
- <label class="deal-price">${bi("रोख · " + money(g.players[j].cash), "Cash available")}<input aria-label="${kind} cash" type="number" min="0" max="${Math.max(0, g.players[j].cash)}" ${g.players[j].cash <= 0 ? "disabled" : ""} step="1" inputmode="numeric" placeholder="₹ 0"></label>
+ <label class="deal-price">${bi("रोख · " + money(g.players[j].cash), "Cash available")}<input aria-label="${kind} cash" type="number" min="0" max="${Math.max(0, g.players[j].cash)}" ${g.players[j].cash <= 0 ? "disabled" : ""} step="1" inputmode="numeric" placeholder="${symbol(g.edition?.currency)} 0"></label>
  ${deeds(g, j, holdings(g, j))}</fieldset>`;
   return promptDialog(
     bi("व्यवहार", "Make a trade"),
@@ -161,11 +162,11 @@ export function confirmDeal(g, d, names) {
   );
 }
 
-export const modePicker = `<section class="mode-picker">
+export const modePicker = (english = false) => `<section class="mode-picker">
 <label class="seats">${bi("खेळाचा प्रकार", "Game mode")}
 <select id="game-mode" aria-label="Game mode">
-<option value="classic">क्लासिक · Classic</option>
-<option value="quick">क्विक · Quick</option>
+<option value="classic">${english ? "Classic" : "क्लासिक · Classic"}</option>
+<option value="quick">${english ? "Quick" : "क्विक · Quick"}</option>
 </select></label>
 <label class="seats" hidden>${bi("एकूण फेऱ्या", "Round limit")}
 <select id="round-limit" aria-label="Round limit">${quickRounds.map((n) => "<option>" + n + "</option>").join("")}</select></label>
@@ -242,7 +243,7 @@ export async function rescueAction(g, names, action, online) {
   }
 }
 
-export const budgetPicker = `<section class="budget">
+export const budgetPicker = () => `<section class="budget">
 <label>${bi("सुरुवातीची रक्कम", "Starting budget per player")}<span class="amount">₹<input id="starting-cash" aria-label="Starting budget" value="${defaultBudget}" inputmode="numeric" autocomplete="off" required></span></label>
 <details><summary>${bi("प्रत्येकाची रक्कम बदला", "Customize by player")}</summary>
 <div class="budget-help"></div><div class="allocations"></div></details>
@@ -286,7 +287,7 @@ export function setupBudgets(root, count, submit, host) {
       const name = host ? (i === 0 ? host : "") : nicknames[i]?.value.trim();
       const bot = !host && i >= nicknames.length;
       const caption = input.closest("label").querySelector(".budget-name");
-      caption.textContent = name || (bot ? "संगणक " : "खेळाडू ") + (i + 1);
+      caption.textContent = name || (host ? "Player " : bot ? "संगणक " : "खेळाडू ") + (i + 1);
       input.placeholder = validBudget(startingCash) ? String(startingCash) : "";
       input.setAttribute("aria-invalid", String(!validBudget(budgets[i])));
       if (input.value.trim()) custom++;
@@ -300,13 +301,13 @@ export function setupBudgets(root, count, submit, host) {
     status.innerHTML = invalid
       ? bi(
           "१ ते १२ अंकी धन पूर्णांक द्या.",
-          "Enter a positive whole rupee amount, up to 12 digits.",
+          "Enter a positive whole amount, up to 12 digits.",
         )
       : custom
         ? bi(
             custom +
               " वैयक्तिक रकमा · एकूण " +
-              money(budgets.reduce((sum, v) => sum + v, 0)),
+              formatMoney(budgets.reduce((sum, v) => sum + v, 0), root.querySelector(".world-picker")?.edition),
             custom + " custom · Total starting cash",
           )
         : "";
@@ -319,7 +320,7 @@ export function setupBudgets(root, count, submit, host) {
     list.innerHTML = Array.from(
       { length: +count.value },
       (_, i) =>
-        `<label><span><span class="budget-name"></span><small>Player ${i + 1}${host && i === 0 ? " · Host" : ""}</small></span><span class="amount">₹<input inputmode="numeric" autocomplete="off" aria-label="Player ${i + 1} budget"></span></label>`,
+        `<label><span><span class="budget-name"></span><small>Player ${i + 1}${host && i === 0 ? " · Host" : ""}</small></span><span class="amount">${symbol(panel.dataset.currency)}<input inputmode="numeric" autocomplete="off" aria-label="Player ${i + 1} budget"></span></label>`,
     ).join("");
     list
       .querySelectorAll("input")

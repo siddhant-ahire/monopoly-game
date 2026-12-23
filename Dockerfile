@@ -8,7 +8,8 @@ RUN npm run build
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/dist ./dist
-COPY package.json data.js server.mjs api.mjs pilot.mjs match.mjs ./
+COPY package.json data.js languages.js server.mjs api.mjs pilot.mjs match.mjs world-server.mjs ./
+COPY world ./world
 RUN mkdir /accounts && chown node:node /accounts
 USER node
 ENV HOST=0.0.0.0 PORT=4173 GAME_DATA=/accounts SECURE_COOKIE=1

@@ -1,3 +1,4 @@
+import { bilingual as bi } from "./data.js";
 import { money, people, tiles } from "./data.js";
 import { snapshot, transactions } from "./transactions.js";
 import {
@@ -124,8 +125,8 @@ export function receipts(avatar, names, solo, playSound) {
         .join("") +
       `
  <div class="receipt-note">${icon(symbol)}
- <div>${mr}<small>${en}</small></div>
- ${detail ? `<div class="receipt-item">${plus ? `<b>${plus}</b>` : ""}<div>${detail[0]}<small>${detail[1]}</small></div></div>` : ""}
+ <div>${bi(mr,en)}</div>
+ ${detail ? `<div class="receipt-item">${plus ? `<b>${plus}</b>` : ""}<div>${bi(...detail)}</div></div>` : ""}
  </div>`;
     el.querySelectorAll(".receipt-name").forEach(
       (node, j) => (node.textContent = players[j]),

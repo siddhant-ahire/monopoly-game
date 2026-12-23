@@ -445,8 +445,10 @@ body.live #prompt > div {
 .promo-preview img {
   position: absolute;
   z-index: -1;
-  right: -10%;
-  width: 45%;
+  right: 5%;
+  width: 24%;
+  filter: invert(1);
+  opacity: .75;
   top: 50%;
   transform: translateY(-51%) rotate(9deg);
   mask-image: linear-gradient(to right, transparent, black 38%);

@@ -1,3 +1,6 @@
+import { word } from "./languages.js";
+import { edition } from "./data.js";
+import { bilingual as bi } from "./data.js";
 import {
   createElement,
   Landmark,
@@ -32,7 +35,6 @@ import {
 } from "./data";
 import "./handbook.css";
 const icon = (i) => createElement(i).outerHTML;
-const bi = (mr, en) => `<span>${mr}<small>${en}</small></span>`;
 const symbols = {
   gate: Landmark,
   train: TrainFront,
@@ -178,16 +180,19 @@ const lessons = [
   ],
 ];
 export function rentLadder(tile, activeLevel = null) {
-  return `<div class="ladder" role="group" aria-label="स्तरानुसार भाडे · Rent by level">${[0, 1, 2, 3]
+  return `<div class="ladder" role="group" aria-label="Rent by level">${[0, 1, 2, 3]
     .map((level) => {
-      const label = level ? `स्तर ${level}<small>Level ${level}</small>` : "मूळ<small>Base</small>";
+      const lang = edition?.lang || "mr";
+      const en = level ? "Level " + level : "Base";
+      const local = level ? word(lang,"Level")+" "+level : lang === "mr" ? "मूळ" : en;
+      const label = local === en ? en : local + "<small>" + en + "</small>";
       const current = level === activeLevel ? ' aria-current="true"' : "";
       return `<span${current}>${label}<b>${money((tile.price / 5) * 2 ** level)}</b></span>`;
     })
     .join("")}</div>`;
 }
 function rates() {
-  return `<label class="lookup"><input type="search" placeholder="जागा शोधा · Find a place" aria-label="जागा शोधा · Find a place"></label>
+  return `<label class="lookup"><input type="search" placeholder="Find a place" aria-label="Find a place"></label>
  <p>${bi("मूळ भाडे आणि प्रत्येक स्तरानंतरचे भाडे", "Base rent and rent after each upgrade")}</p>
  <div class="rates">${tiles
    .map((t) =>

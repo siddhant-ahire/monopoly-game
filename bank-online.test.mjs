@@ -10,7 +10,7 @@ const treasure = !!process.env.TEST_TREASURE;
 const mortgage = !!process.env.TEST_LOAN;
 const tmp = await mkdtemp(tmpdir() + "/bank-match-");
 for (const file of [
-  "api.mjs",
+  "api.mjs", "languages.js", "world-server.mjs",
   "pilot.mjs",
   "server.mjs",
   "package.json",

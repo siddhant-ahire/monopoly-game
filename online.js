@@ -1,3 +1,6 @@
+import { roomText } from "./room-labels.js";
+import { pickerHTML, setupWorld } from "./world-picker.js";
+import { bilingual as bi } from "./data.js";
 import { roomMusic } from "./music";
 import {
   modePicker,
@@ -14,21 +17,20 @@ import {
 import { offer, selectSale, loanDialog } from "./bank";
 import { callPanel } from "./call";
 import { money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
-import { createElement, Play, X, Users, KeyRound, LogOut } from "lucide";
+import { createElement, Dices, Play, X, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
 const $ = (s) => document.querySelector(s);
-const bi = (a, b) => `<span>${a}<small>${b}</small></span>`;
-const promoCover = "https://res.cloudinary.com/u3gtkld9/image/upload/v1798038590/Mumbai-Tycoon-Marathi-Cover.jpg";
+const promoCover = "data:image/svg+xml," + encodeURIComponent(icon(Dices));
 const promoVideo = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798038599/trailer-web.mp4";
 const promoFullHD = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798038639/Mumbai-Tycoon-Marathi-72s.mp4";
 function showPromo() {
   const viewer = document.createElement("dialog");
   viewer.className = "promo-viewer";
-  viewer.setAttribute("aria-label", "मुंबई व्यापार · Game trailer");
-  viewer.innerHTML = `<button aria-label="बंद करा · Close">${icon(X)}</button>
-    <video playsinline controls preload="none" poster="${promoCover}" src="${promoVideo}"></video>
-    <a hidden href="${promoFullHD}" target="_blank" rel="noopener">पूर्ण व्हिडिओ उघडा · Open Full HD video</a>`;
+  viewer.setAttribute("aria-label", "Game trailer in Marathi");
+  viewer.innerHTML = `<button aria-label="Close">${icon(X)}</button>
+    <video playsinline controls preload="none" src="${promoVideo}"></video>
+    <a hidden href="${promoFullHD}" target="_blank" rel="noopener">Open Full HD video</a>`;
   const video = viewer.querySelector("video");
   video.onerror = () => {
     viewer.querySelector("a").hidden = false;
@@ -47,6 +49,8 @@ function showPromo() {
   // Keep native controls available if the device requires a second tap.
   video.play().catch(() => {});
 }
+// The shared API also returns bilingual errors for older clients.
+const lobbyError = (error) => error.message.replace(/^[\u0900-\u097f][^·]* · /, "");
 async function post(path, body = {}) {
   const response = await fetch("/api/" + path, {
     method: "POST",
@@ -59,7 +63,7 @@ async function post(path, body = {}) {
   if (!response.ok) throw Error(data.error);
   return data;
 }
-export async function online({ render, motion, results }) {
+export async function online({ render, motion, results, previewBoard, landing }) {
   const sidebar = $("aside"),
     roll = $("#roll");
   const lobby = document.createElement("section");
@@ -68,7 +72,7 @@ export async function online({ render, motion, results }) {
   sidebar.prepend(lobby);
   document.body.classList.add("lobby");
   $("#tools").lastChild.hidden = true;
-  const solo = '<a class="solo" href="?solo">एकट्याने खेळा · Play offline</a>';
+  const solo = '<a class="solo" href="?solo">Play offline</a>';
   let session;
   try {
     session = await post("session");
@@ -79,13 +83,13 @@ export async function online({ render, motion, results }) {
   const auth = (register) => {
     lobby.innerHTML = `<button type="button" class="promo-preview" aria-haspopup="dialog">
     <img src="${promoCover}" alt="">
-    <i>${icon(Play)}</i>${bi("खेळाची झलक पाहा", "Watch trailer · 1:12")}
+    <i>${icon(Play)}</i><span>Watch trailer<small>Marathi · 1:12</small></span>
   </button><h2>${bi("मित्रासोबत खेळा", "Play with a friend")}</h2>
   <p>${bi("२ ते १० खेळाडू, एक खासगी खोली", "Private room for 2–10 players")}</p>
   <form><label>${bi("वापरकर्ता नाव", "Username")}<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="Siddhant"></label>
   <label>${bi("पासवर्ड", "Password")}<input name="password" required type="password" minlength="8" maxlength="128" autocomplete="${register ? "new" : "current"}-password" placeholder="8+ characters"></label>
   <div role="alert"></div><button class="primary">${icon(KeyRound)}${register ? bi("खाते तयार करा", "Create account") : bi("लॉग इन करा", "Sign in")}</button></form>
-  <button class="switch">${register ? "लॉग इन करा · Sign in" : "नवीन खाते · Create account"}</button>${solo}`;
+  <button class="switch">${register ? "Sign in" : "Create account"}</button>${solo}`;
     $(".promo-preview").onclick = showPromo;
     $(".switch").onclick = () => auth(!register);
     $("#lobby form").onsubmit = async (e) => {
@@ -100,7 +104,7 @@ export async function online({ render, motion, results }) {
         session = await post("session");
         enter();
       } catch (e) {
-        $("#lobby [role=alert]").textContent = e.message;
+        $("#lobby [role=alert]").textContent = lobbyError(e);
         b.disabled = false;
       }
     };
@@ -122,28 +126,32 @@ export async function online({ render, motion, results }) {
         code: $("#code").value,
         capacity: Number($("#capacity").value),
         size: Number($("#board-size").value),
+        edition: lobby.querySelector(".world-picker").edition?.id,
         roundLimit: readLimit(lobby),
         ...(path === "create" ? readBudgets(lobby) : {}),
       });
       location.reload();
     } catch (e) {
-      $("#lobby [role=alert]").textContent = e.message;
+      $("#lobby [role=alert]").textContent = lobbyError(e);
       buttons.forEach((b) => (b.disabled = false));
       validateBudget();
     }
   }
   function enter() {
     if (!session.user) return auth(false);
-    if (session.room) return openRoom();
+    if (session.room) {
+      viewBoard({edition:session.edition});
+      return openRoom();
+    }
     lobby.innerHTML = `<div class="symbol">${icon(Users)}</div>
   <h2>${bi("नमस्कार, " + session.user, "Welcome, " + session.user)}</h2>
   <p>${bi("मित्राला कोड पाठवा", "Create a room and share its code")}</p>
-  ${modePicker}${boardPicker(9)}<label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
-  ${budgetPicker}
+  ${pickerHTML}${modePicker(true)}${boardPicker(9)}<label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
+  ${budgetPicker()}
   <button id="create" class="primary">${bi("खोली तयार करा", "Create room")}</button>
   <form><label>${bi("मित्राचा कोड", "Friend’s room code")}<input id="code" maxlength="32" autocapitalize="characters" spellcheck="false" required autocomplete="off" placeholder="XXXXXXXXXX"></label>
   <div role="alert"></div><button class="secondary">${bi("सामील व्हा", "Join room")}</button></form>
-  <button id="logout">${icon(LogOut)} बाहेर पडा · Sign out</button>${solo}`;
+  <button id="logout">${icon(LogOut)} Sign out</button>${solo}`;
     setupMode(lobby);
     validateBudget = setupBudgets(
       lobby,
@@ -151,6 +159,11 @@ export async function online({ render, motion, results }) {
       $("#create"),
       session.user,
     );
+    const size = lobby.querySelector("#board-size");
+    const updatePreview = () =>
+      previewBoard(lobby.querySelector(".world-picker").edition, Number(size.value), !!landing);
+    setupWorld(lobby, landing, updatePreview);
+    size.addEventListener("change", updatePreview);
     $("#create").onclick = () => join("create");
     $("#lobby form").onsubmit = (e) => {
       e.preventDefault();
@@ -200,8 +213,8 @@ export async function online({ render, motion, results }) {
       if (
         !confirm(
           latest?.seat === 0
-            ? "सर्वांसाठी खोली बंद करायची? · End room for everyone?"
-            : "खोली सोडायची? · Leave and give up your seat?",
+            ? roomText("सर्वांसाठी खोली बंद करायची?", "End room for everyone?")
+            : roomText("खोली सोडायची?", "Leave and give up your seat?"),
         )
       )
         return;
@@ -254,10 +267,10 @@ export async function online({ render, motion, results }) {
           kick.onclick = async () => {
             if (
               !confirm(
-                name +
-                  " यांना खेळातून काढायचे? मालमत्ता बँकेकडे जाईल. · Remove " +
-                  name +
-                  " and return their properties to the bank?",
+                roomText(
+                  name + " यांना खेळातून काढायचे? मालमत्ता बँकेकडे जाईल.",
+                  "Remove " + name + " and return their properties to the bank?",
+                ),
               )
             )
               return;
@@ -561,6 +574,7 @@ export async function online({ render, motion, results }) {
       if (data.type === "music") return music.receive(data.music);
       music.receive(data.music);
       if (data.type === "signal") return call.signal(data);
+      if (session.edition) data.game.edition = session.edition;
       paused = false;
       call.state(data);
       capacityBar(data);

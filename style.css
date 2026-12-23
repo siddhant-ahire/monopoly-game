@@ -561,3 +561,28 @@ dialog:has(.rent-card) footer {
     font-size: 14px;
   }
 }
+
+.world-home #brand .gateway,
+body:not(.world-home) #brand .globe {
+  display: none;
+}
+.world-home #brand,
+.world-home #logo {
+  font-family: Outfit, sans-serif;
+}
+.world-home #brand .globe {
+  color: #1264ca;
+  width: 1.55em;
+}
+.world-home #logo small {
+  margin-top: 1.05cqw;
+  width: 31%;
+}
+
+.resolving-board :is(#brand, #board) {
+  visibility: hidden;
+}
+.world-home #brand span {
+  max-width: min(55vw, 520px);
+  overflow-wrap: anywhere;
+}

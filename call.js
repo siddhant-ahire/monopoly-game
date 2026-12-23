@@ -1,3 +1,4 @@
+import { roomText } from "./room-labels.js";
 import {
   createElement,
   Video,
@@ -14,10 +15,10 @@ import {
 const icon = (i) => createElement(i).outerHTML;
 export function callPanel(panel, post, ice, leave) {
   const el = (s) => panel.querySelector(s);
-  panel.innerHTML = `<div class="roomhead"><button id="copy" title="कोड कॉपी करा · Copy room code">${icon(Copy)} <span></span></button><span id="connection"></span><button id="leave" aria-label="खोली बंद करा · End room" title="खोली बंद करा · End room">${icon(LogOut)}</button></div>
+  panel.innerHTML = `<div class="roomhead"><button id="copy" title="${roomText("कोड कॉपी करा", "Copy room code")}">${icon(Copy)} <span></span></button><span id="connection"></span><button id="leave" aria-label="${roomText("खोली बंद करा", "End room")}" title="${roomText("खोली बंद करा", "End room")}">${icon(LogOut)}</button></div>
  <div class="feeds">${["mine"].map((id) => `<div><video id="${id}" autoplay playsinline ${id === "mine" ? "muted" : ""}></video><span></span><strong></strong></div>`).join("")}</div>
- <div class="media"><button id="camera"></button><button id="microphone"></button><button id="speaker"></button><button id="retry" title="पुन्हा जोडा · Reconnect call">${icon(RefreshCw)}</button><button id="hangup" title="कॅमेरा व माइक बंद करा · Stop video and voice" aria-label="कॅमेरा व माइक बंद करा · Stop video and voice">${icon(PhoneOff)}</button></div>
- <button id="unlock-audio" hidden>आवाज सुरू करा · Tap for sound</button>
+ <div class="media"><button id="camera"></button><button id="microphone"></button><button id="speaker"></button><button id="retry" title="${roomText("पुन्हा जोडा", "Reconnect call")}">${icon(RefreshCw)}</button><button id="hangup" title="${roomText("कॅमेरा व माइक बंद करा", "Stop video and voice")}" aria-label="${roomText("कॅमेरा व माइक बंद करा", "Stop video and voice")}">${icon(PhoneOff)}</button></div>
+ <button id="unlock-audio" hidden>${roomText("आवाज सुरू करा", "Tap for sound")}</button>
  <div id="notice" role="status"></div>`;
   const mine = el("#mine"),
     status = el("#connection"),
@@ -29,7 +30,7 @@ export function callPanel(panel, post, ice, leave) {
   const cameraSelect = document.createElement("select");
   cameraSelect.id = "camera-device";
   cameraSelect.hidden = true;
-  cameraSelect.setAttribute("aria-label", "कॅमेरा निवडा · Choose camera");
+  cameraSelect.setAttribute("aria-label", roomText("कॅमेरा निवडा", "Choose camera"));
   notice.before(cameraSelect);
   async function listCameras() {
     if (!navigator.mediaDevices?.enumerateDevices) return;
@@ -52,7 +53,7 @@ export function callPanel(panel, post, ice, leave) {
     try {
       await mine.play();
     } catch {
-      notice.textContent = "व्हिडिओसाठी टॅप करा · Tap to play video";
+      notice.textContent = roomText("व्हिडिओसाठी टॅप करा", "Tap to play video");
     }
     listCameras().catch(() => {});
   }
@@ -73,8 +74,8 @@ export function callPanel(panel, post, ice, leave) {
     speaker.innerHTML = icon(on ? Volume2 : VolumeX);
     speaker.setAttribute("aria-pressed", String(on));
     speaker.title = on
-      ? "आवाज बंद करा · Mute call"
-      : "आवाज सुरू करा · Play call audio";
+      ? roomText("आवाज बंद करा", "Mute call")
+      : roomText("आवाज सुरू करा", "Play call audio");
     speaker.setAttribute("aria-label", speaker.title);
     unlock.hidden = !listening || !blocked;
   }
@@ -123,7 +124,7 @@ export function callPanel(panel, post, ice, leave) {
     if (stopped) return;
     for (const seat of to === undefined ? peers.keys() : [to]) {
       post("signal", { code: room.code, epoch, payload, to: seat }).catch(
-        () => (status.textContent = "पुन्हा जोडा · Retry"),
+        () => (status.textContent = roomText("पुन्हा जोडा", "Retry")),
       );
     }
   }
@@ -139,7 +140,7 @@ export function callPanel(panel, post, ice, leave) {
       );
       button.setAttribute("aria-pressed", String(active));
       button.title =
-        (camera ? "कॅमेरा · Camera" : "माइक · Mic") + (active ? " ON" : " OFF");
+        (camera ? roomText("कॅमेरा", "Camera") : roomText("माइक", "Mic")) + (active ? " ON" : " OFF");
       button.setAttribute("aria-label", button.title);
     }
     mine.hidden = !track("video");
@@ -148,7 +149,7 @@ export function callPanel(panel, post, ice, leave) {
       mine.srcObject = null;
     }
     if (!room) return;
-    mine.nextElementSibling.textContent = "तुम्ही · You";
+    mine.nextElementSibling.textContent = roomText("तुम्ही", "You");
     mine.parentElement.lastChild.textContent = mine.hidden
       ? room.users[room.seat][0].toUpperCase()
       : "";
@@ -160,7 +161,7 @@ export function callPanel(panel, post, ice, leave) {
       video.nextElementSibling.textContent = name
         ? name +
           (room.online[seat] ? (flags?.audio ? "" : " · 🔇") : " · Offline")
-        : "प्रतीक्षा · Waiting";
+        : roomText("प्रतीक्षा", "Waiting");
       video.parentElement.lastChild.textContent = video.hidden
         ? name?.[0].toUpperCase() || "…"
         : "";
@@ -219,7 +220,7 @@ export function callPanel(panel, post, ice, leave) {
       send({ flags: flags() });
     } catch {
       next?.stop();
-      notice.textContent = "कॅमेरा बदला · Camera unavailable";
+      notice.textContent = roomText("कॅमेरा बदला", "Camera unavailable");
       listCameras().catch(() => {});
     } finally {
       cameraSelect.disabled = false;
@@ -270,22 +271,16 @@ export function callPanel(panel, post, ice, leave) {
       } catch (e) {
         const device = kind === "video" ? "Camera" : "Microphone";
         notice.textContent = !window.isSecureContext
-          ? "HTTPS आवश्यक · Open over HTTPS"
+          ? roomText("HTTPS आवश्यक", "Open over HTTPS")
           : e.name === "NotFoundError"
             ? kind === "video"
-              ? "कॅमेरा सापडला नाही · Connect a webcam and retry"
-              : "माइक सापडला नाही · Connect a microphone"
+              ? roomText("कॅमेरा सापडला नाही", "Connect a webcam and retry")
+              : roomText("माइक सापडला नाही", "Connect a microphone")
             : e.name === "NotAllowedError"
-              ? "परवानगी द्या · Allow " +
-                device +
-                " in browser and device settings"
+              ? roomText("परवानगी द्या", "Allow " + device + " in browser and device settings")
               : e.name === "NotReadableError"
-                ? "साधन व्यस्त · Close other apps using your " + device
-                : "पुन्हा प्रयत्न करा · " +
-                  device +
-                  " unavailable (" +
-                  e.name +
-                  ")";
+                ? roomText("साधन व्यस्त", "Close other apps using your " + device)
+                : roomText("पुन्हा प्रयत्न करा", device + " unavailable (" + e.name + ")");
       } finally {
         button.disabled = false;
         paint();
@@ -296,18 +291,18 @@ export function callPanel(panel, post, ice, leave) {
     if (!video.hidden && video.srcObject?.getVideoTracks().length)
       video.play().catch(() => {
         if (!video.hidden && video.paused && video.isConnected)
-          notice.textContent = "व्हिडिओसाठी टॅप करा · Tap to play video";
+          notice.textContent = roomText("व्हिडिओसाठी टॅप करा", "Tap to play video");
       });
   }
   function connectionStatus() {
     const states = [...peers.values()].map((p) => p.pc.connectionState);
     status.textContent = !states.length
-      ? "प्रतीक्षा · Waiting"
+      ? roomText("प्रतीक्षा", "Waiting")
       : states.every((s) => s === "connected")
-        ? "जोडले · Connected"
+        ? roomText("जोडले", "Connected")
         : states.some((s) => s === "failed" || s === "disconnected")
-          ? "पुन्हा जोडा · Retry"
-          : "जोडत आहे · Connecting";
+          ? roomText("पुन्हा जोडा", "Retry")
+          : roomText("जोडत आहे", "Connecting");
   }
   async function connect(seat, video) {
     const pc = new RTCPeerConnection({ iceServers: ice }),
@@ -413,7 +408,7 @@ export function callPanel(panel, post, ice, leave) {
   el("#copy").onclick = async () => {
     try {
       await navigator.clipboard.writeText(room.code);
-      notice.textContent = "कोड कॉपी केला · Room code copied";
+      notice.textContent = roomText("कोड कॉपी केला", "Room code copied");
     } catch {
       notice.textContent = room.code;
     }
@@ -428,12 +423,12 @@ export function callPanel(panel, post, ice, leave) {
     mute(true);
     paint();
     send({ flags: flags() });
-    notice.textContent = "कॉल बंद · Tap to hear your friend again";
+    notice.textContent = roomText("कॉल बंद", "Tap to hear your friend again");
   };
   el("#leave").onclick = leave;
   el("#retry").onclick = () =>
     post("retry", { code: room.code }).catch(
-      () => (status.textContent = "प्रतीक्षा · Waiting"),
+      () => (status.textContent = roomText("प्रतीक्षा", "Waiting")),
     );
   paint();
   return {
@@ -441,7 +436,7 @@ export function callPanel(panel, post, ice, leave) {
     disconnect() {
       epoch = null;
       closePeer();
-      status.textContent = "पुन्हा जोडत आहे · Reconnecting";
+      status.textContent = roomText("पुन्हा जोडत आहे", "Reconnecting");
     },
     signal(data) {
       const link = peers.get(data.from);
@@ -450,7 +445,7 @@ export function callPanel(panel, post, ice, leave) {
           .then(() => receive(data, link))
           .catch(() => {
             if (peers.get(data.from) === link)
-              status.textContent = "पुन्हा जोडा · Retry";
+              status.textContent = roomText("पुन्हा जोडा", "Retry");
           });
     },
     state(data) {
@@ -475,7 +470,7 @@ export function callPanel(panel, post, ice, leave) {
         el(".feeds").append(tile);
         if (data.online[seat])
           connect(seat, video).catch(
-            () => (status.textContent = "पुन्हा जोडा · Retry"),
+            () => (status.textContent = roomText("पुन्हा जोडा", "Retry")),
           );
       }
       paint();

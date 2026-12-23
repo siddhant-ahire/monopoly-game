@@ -1,3 +1,4 @@
+import { roomText, roomHTML as bi } from "./room-labels.js";
 import {
   createElement,
   Music2,
@@ -12,7 +13,6 @@ import {
 import "./music.css";
 
 const icon = (i) => createElement(i).outerHTML;
-const bi = (mr, en) => `<span>${mr}<small>${en}</small></span>`;
 function formatTime(seconds) {
   const total = Math.floor(seconds),
     hours = Math.floor(total / 3600),
@@ -68,9 +68,9 @@ export function roomMusic(sidebar, post, code) {
   panel.id = "room-music";
   panel.innerHTML = `<button class="music-heading" aria-expanded="false">${icon(Music2)}${bi("संगीत", "Room music")}<b>＋</b></button>
  <div class="music-box" hidden>
- <form><input type="text" autocomplete="off" aria-label="Song or YouTube link" placeholder="गाणे किंवा लिंक · Song or link" required>
+ <form><input type="text" autocomplete="off" aria-label="${roomText("गाणे किंवा YouTube लिंक", "Song or YouTube link")}" placeholder="${roomText("गाणे किंवा लिंक", "Song or link")}" required>
  <button type="submit">${icon(Search)}${bi("शोधा", "Search")}</button></form>
- <small class="music-hint">YouTube वर शोधा व लिंक पेस्ट करा<br>Search on YouTube, then paste a link to play for everyone.</small>
+ <small class="music-hint">${roomText("YouTube वर शोधा व लिंक पेस्ट करा", "Search on YouTube, then paste a link to play for everyone.", "<br>")}</small>
  <div class="music-error" role="alert"></div>
  </div>
  <div class="music-track" hidden>
@@ -78,17 +78,17 @@ export function roomMusic(sidebar, post, code) {
  <div class="music-screen"></div>
  <button class="music-enable" hidden>${bi("या उपकरणावर ऐका", "Tap to listen on this device")}</button>
  <div class="music-seek">
- <button data-music="back" aria-label="१० सेकंद मागे · Back 10 seconds" disabled>${icon(RotateCcw)}10</button>
- <div><input type="range" min="0" max="0" step="1" value="0" disabled aria-label="व्हिडिओची वेळ · Seek for everyone">
+ <button data-music="back" aria-label="${roomText("१० सेकंद मागे", "Back 10 seconds")}" disabled>${icon(RotateCcw)}10</button>
+ <div><input type="range" min="0" max="0" step="1" value="0" disabled aria-label="${roomText("व्हिडिओची वेळ", "Seek for everyone")}">
  <div class="music-times"><span>0:00</span><span>–:––</span></div></div>
- <button data-music="forward" aria-label="१० सेकंद पुढे · Forward 10 seconds" disabled>10${icon(RotateCw)}</button>
+ <button data-music="forward" aria-label="${roomText("१० सेकंद पुढे", "Forward 10 seconds")}" disabled>10${icon(RotateCw)}</button>
  </div>
  <div class="music-actions">
  <button data-music="toggle"></button>
  <button data-music="replay">${icon(RotateCcw)}${bi("पुन्हा", "Replay")}</button>
  <button data-music="remove">${icon(Trash2)}${bi("काढा", "Remove")}</button>
  </div>
- <label>${icon(Volume2)}${bi("माझा आवाज", "My volume")}<input type="range" min="0" max="100" value="45" aria-label="My music volume"></label>
+ <label>${icon(Volume2)}${bi("माझा आवाज", "My volume")}<input type="range" min="0" max="100" value="45" aria-label="${roomText("संगीताचा आवाज", "My music volume")}"></label>
  <div class="music-status" role="status"></div>
  </div>`;
   sidebar.append(panel);
@@ -418,7 +418,7 @@ export function roomMusic(sidebar, post, code) {
       error.textContent = "";
     }
     find(".music-by").textContent =
-      (state.playing ? "सुरू · Playing" : "थांबले · Paused") + " · " + state.by;
+      (state.playing ? roomText("सुरू", "Playing") : roomText("थांबले", "Paused")) + " · " + state.by;
     toggle.innerHTML = state.playing
       ? icon(Pause) + bi("थांबवा", "Pause")
       : icon(Play) + bi("चालवा", "Play");

@@ -1,3 +1,6 @@
+import { word, symbol } from "./languages.js";
+import { pickerHTML, setupWorld, landingBoard } from "./world-picker.js";
+import { bilingual as bi } from "./data.js";
 import {
   modePicker,
   setupMode,
@@ -36,6 +39,7 @@ import { receipts } from "./receipts";
 import { offer, selectSale, loanDialog } from "./bank";
 import { online } from "./online";
 const solo = new URLSearchParams(location.search).has("solo");
+const linkedBoard = solo ? null : landingBoard(location.search);
 import "@fontsource/mukta/700.css";
 import "@fontsource/mukta/800.css";
 import "@fontsource/outfit/600.css";
@@ -73,8 +77,7 @@ import {
   saleLog,
 } from "./data";
 const $ = (s) => document.querySelector(s),
-  icon = (i) => createElement(i).outerHTML,
-  bi = (m, e) => "<span>" + m + "<small>" + e + "</small></span>";
+  icon = (i) => createElement(i).outerHTML;
 const dialog = $("dialog"),
   roll = $("#roll");
 const names = people.map((_, i) => [
@@ -90,6 +93,19 @@ const avatar = (
 <path fill="${people[i]}" d="M3 15Q3 1 20 1t17 14z"/><rect x="1" y="12" width="38" height="5" rx="2.5" fill="${people[i]}"/>
 <circle cx="20" cy="8" r="2.7" fill="white"/>
 <path d="M14 21v2m12-2v2m-9 4q3 3 6 0" fill="none" stroke="#241926" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+// The lobby is a display-only board. Room creation sends only the picker's ID.
+if (!solo) {
+  viewBoard({ edition: {
+    id: "preview", lang: "en", name: "World", native: "World Tycoon",
+    currency: "INR", cc: "IN",
+    places: [
+      "Tokyo", "Paris", "Delhi", "London", "New York", "Sydney",
+      "Lisbon", "Singapore", "Kyoto", "Berlin", "Vancouver", "Rome",
+      "Cape Town", "San Francisco", "Rio", "Seoul", "Pune", "Dubai",
+      "Toronto", "Hong Kong", "Barcelona", "Chennai", "Cairo", "Beijing",
+    ].map(name => [name]),
+  }});
+}
 const sounds = gameSounds();
 const { tone } = sounds;
 const notices = receipts(avatar, names, solo, sounds.transaction);
@@ -101,7 +117,9 @@ function tools() {
     .map(
       (i, j) =>
         '<button aria-label="' +
-        ["आवाज Sound", "खेळ शिकूया Learn the game", "सेटिंग्ज Settings"][j] +
+        (solo
+          ? ["आवाज Sound", "खेळ शिकूया Learn the game", "सेटिंग्ज Settings"]
+          : ["Sound", "Learn the game", "Settings"])[j] +
         '">' +
         icon(i) +
         "</button>",
@@ -180,7 +198,7 @@ function settings() {
   if (busy) return;
   modal(
     bi("नवीन खेळ", "New game"),
-    modePicker +
+    pickerHTML + modePicker() +
       boardPicker(s.size ?? 9) +
       "<label>" +
       bi("एकूण खेळाडू", "Total players") +
@@ -198,7 +216,7 @@ function settings() {
       "</select></label><label>" +
       bi("मानवी खेळाडू", "Local human players") +
       '<select id="human"></select></label><div id="nicknames"></div>' +
-      budgetPicker +
+      budgetPicker() +
       para(
         "नवीन खेळ सुरू केल्यास सध्याची प्रगती मिटेल.",
         "Starting over replaces this game.",
@@ -216,6 +234,7 @@ function settings() {
             +$("#board-size").value,
             readLimit(dialog),
             readBudgets(dialog).budgets,
+            dialog.querySelector(".world-picker").edition,
           ),
       ],
     ],
@@ -258,12 +277,13 @@ function settings() {
   $("#total").onchange = fill;
   fill();
   setupBudgets(dialog, $("#total"), dialog.querySelector("footer button"));
+  setupWorld(dialog,s.edition);
 }
 await Promise.all([
   document.fonts.load("800 40px Mukta", "मुंबई"),
   document.fonts.load("800 40px Outfit", "Test"),
 ]);
-const { sync, interact, toss, walk } = await import("./scene");
+const { sync, interact, toss, walk, previewBoard } = await import("./scene");
 const owned = (i) => tiles.map((_, n) => n).filter((n) => s.owners[n] === i);
 const cost = (n) => tiles[n].price / 2,
   rent = (n) => rentFor(s, n);
@@ -297,10 +317,12 @@ function start(
   size = 9,
   roundLimit = null,
   budgets = [],
+  edition,
 ) {
-  viewBoard({ size });
+  viewBoard({ size, edition });
   notices.reset();
   s = {
+    edition,
     size,
     roundLimit,
     players: names
@@ -342,7 +364,7 @@ function wallet(cash) {
                 "#65859e",
                 "#80926c",
               ][i] +
-              '"><b>₹' +
+              '"><b>' + symbol(s.edition?.currency) +
               v +
               "</b> × " +
               count +
@@ -387,6 +409,17 @@ function render(
   seat,
 ) {
   viewBoard(s);
+  const lang = s.edition?.lang || "mr";
+  if (document.documentElement.lang !== lang) {
+    document.documentElement.lang = lang;
+    const link = $(".back-live");
+    if (link) link.textContent = lang === "mr" ? "ऑनलाइन · Online" : "Online";
+    const help = $("#guide-button");
+    help.innerHTML = icon(BookOpen) + bi("खेळ शिकूया","Learn the game");
+  }
+  names.forEach((pair,i) => {
+    pair[0] = word(lang,"Player")+" "+(i+1).toLocaleString(lang === "mr" ? "mr-IN" : "en");
+  });
   if (solo && s.turn >= s.humans) bankAction = null;
 
   if (solo)
@@ -959,7 +992,12 @@ if (solo) {
     owners: Array(tiles.length).fill(null),
   };
   sync(s.players, s.owners, s.levels);
+  const landing = await linkedBoard;
+  if (landing) previewBoard(landing, 9, true);
+  document.documentElement.classList.remove("resolving-board");
   await online({
+    previewBoard,
+    landing,
     render(game, users, seat, bankAction, connected) {
       s = game;
       users.forEach((name, i) => (names[i][1] = name));

@@ -1,5 +1,9 @@
 # मुंबई व्यापार · Mumbai Tycoon
 
+## World boards
+
+Choose **Change board** when creating a room or starting a new solo game. Pick a country and region, then an optional city. [Board coverage, data sources, language fallbacks and regeneration](world/README.md).
+
 ## Local play
 
 Use Node 22 and Chrome. Run `npm ci` then `npm run dev`. Open http://localhost:5173 in two different browser profiles. Register a different username in each. Create a room in the first window and enter its ten-character code in the second. The camera and microphone start off. The red phone stops sending both tracks and mutes the other player. A guest can exit their seat. The host ends the room for everyone.

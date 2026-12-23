@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { spawn } from "node:child_process";
@@ -69,13 +69,16 @@ function run(name, file, vars = {}) {
 }
 let server;
 try {
+  cpSync("world", join(temp,"world"), {recursive:true});
   for (const f of [
+    "world-server.mjs",
     "server.mjs",
     "api.mjs",
     "pilot.mjs",
     "package.json",
     "match.mjs",
     "data.js",
+    "languages.js",
   ])
     copyFileSync(f, join(temp, f));
   if (
@@ -88,6 +91,7 @@ try {
     ({ server } = await import(join(temp, "server.mjs")));
     if (!server.listening) await once(server, "listening");
     env.TEST_URL = "http://127.0.0.1:" + server.address().port;
+    await run("World boards and room sync", "world.test");
     await run("Login trailer · playback, seeking and close", "promo.test");
     await run("Room music and property colours", "music.test");
     await run("Starting budget · shared and individual", "budget.test");
