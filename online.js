@@ -1,3 +1,4 @@
+import { roomMusic } from "./music";
 import {
   modePicker,
   setupMode,
@@ -145,11 +146,18 @@ export async function online({ render, motion, results }) {
       animating = false,
       paused = true,
       closed = false;
+    // Keep the video iframe mounted when the viewport changes.
+    const gameColumn = document.createElement("div");
+    gameColumn.className = "game-column";
+    gameColumn.append(...sidebar.children);
+    sidebar.append(gameColumn);
+    const music = roomMusic(sidebar, post, session.room);
     const events = new EventSource("/api/events");
     function close(message) {
       if (closed) return;
       closed = true;
       events.close();
+      music.stop();
       call.stop();
       if (message) alert(message);
       location.reload();
@@ -513,10 +521,13 @@ export async function online({ render, motion, results }) {
       if (data.type === "replaced") {
         closed = true;
         events.close();
+        music.stop();
         call.stop();
         location.replace("?solo");
         return;
       }
+      if (data.type === "music") return music.receive(data.music);
+      music.receive(data.music);
       if (data.type === "signal") return call.signal(data);
       paused = false;
       call.state(data);
@@ -525,6 +536,7 @@ export async function online({ render, motion, results }) {
     };
     events.onerror = () => {
       paused = true;
+      music.disconnect();
       call.disconnect();
       draw();
       if (events.readyState === EventSource.CLOSED) close();

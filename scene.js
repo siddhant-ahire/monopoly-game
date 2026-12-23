@@ -350,18 +350,28 @@ function buildCells() {
     const g = group(scene, x * 1.12 * scale, 0, z * 1.295 * scale);
     g.scale.setScalar(scale);
     cells.push(g);
-    const base = box(g, "#fffcef", 1.106, 0.23, 1.277, 0, 0.024, 0, 0.055);
-    const stripe =
-      price && box(g, color, 1.065, 0.035, 0.118, 0, 0.139, -0.551, 0.017);
+    box(g, price ? color : "#fffcef", 1.106, 0.23, 1.277, 0, 0.024, 0, 0.055);
     let m = model(g, type, i);
     m.position.set(0, 0.147, -0.272);
     m.scale.setScalar(0.713);
     m.rotation.y = -0.32;
     let marker = group(g, -0.405, 0.15, -0.3);
-    markers.push({ marker, base, stripe, original: base.material });
+    markers.push({ marker });
     flat(
       g,
       ink((a) => {
+        if (price) {
+          // The deed retains its district colour, even under a mortgage or owner flag.
+          const wash = a.createLinearGradient(0, 0, 0, 512);
+          wash.addColorStop(0, "#ffffff22");
+          wash.addColorStop(0.46, "#ffffff65");
+          wash.addColorStop(0.5, "#ffffffbb");
+          wash.addColorStop(1, "#ffffff98");
+          a.fillStyle = wash;
+          a.beginPath();
+          a.roundRect(16, 16, 480, 480, 31);
+          a.fill();
+        }
         a.fillStyle = navy;
         function write(str, size, y, font = "Mukta") {
           a.font = "800 " + size + "px " + font;
@@ -613,7 +623,7 @@ const badges = people.map((color, i) =>
   ink((a) => {
     a.fillStyle = color;
     a.strokeStyle = "#ffffff";
-    a.lineWidth = 28;
+    a.lineWidth = 34;
     a.beginPath();
     a.moveTo(24, 20);
     a.lineTo(488, 20);
@@ -628,13 +638,6 @@ const badges = people.map((color, i) =>
     a.fillText("P" + (i + 1), 256, 312, 410);
   }),
 );
-const tinted = people.map(
-  (c) =>
-    new T.MeshStandardMaterial({
-      color: new T.Color("#fffcef").lerp(new T.Color(c), 0.38),
-    }),
-);
-
 // Compute the destination without changing the visible pose between frames.
 function stopPose(players, i) {
   const player = players[i];
@@ -841,43 +844,25 @@ export function sync(players, owners, levels, labels = [], loans = []) {
     tag.title = labels[i] || "";
   });
   measureLabels();
-  markers.forEach(({ marker: g, base, stripe, original }, i) => {
+  markers.forEach(({ marker: g }, i) => {
     const owner = owners[i],
       key = [owner, levels[i], loans[i]].join("/");
     if (g.name === key) return;
     g.name = key;
     g.clear();
     markers[i].flames = [];
-    base.material = owner == null ? original : tinted[owner];
-    if (stripe) stripe.visible = owner == null;
     if (owner == null) return;
-    const color = people[owner];
     const border = group(g, 0.405, 0, 0.3);
-    for (const sign of [-1, 1]) {
-      box(border, color, 0.057, 0.042, 1.23, sign * 0.516, 0.012, 0, 0.015);
-      box(
-        border,
-        color,
-        1.067,
-        0.04,
-        0.052,
-        0,
-        sign > 0 ? -0.026 : 0.012,
-        sign * 0.604,
-        0.012,
-      );
-    }
-    box(border, tiles[i].color, 0.87, 0.045, 0.093, 0, 0.014, -0.535, 0.014);
     const badge = mesh(
       border,
-      (geos.badge ??= new T.PlaneGeometry(0.386, 0.421)),
+      (geos.badge ??= new T.PlaneGeometry(0.42, 0.44)),
       badges[owner],
-      -0.342,
+      -0.32,
       0.315,
       -0.276,
     );
     badge.quaternion.copy(cam.quaternion);
-    badge.renderOrder = 2;
+    badge.renderOrder = 5;
     badge.material.depthTest = false;
     badge.castShadow = false;
     if (loans[i]) {

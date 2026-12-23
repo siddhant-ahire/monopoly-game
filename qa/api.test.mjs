@@ -260,6 +260,58 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       assert(
         states.every((s) => s.game.size === 12 && s.game.owners.length === 44),
       );
+      await a.post(
+        "music",
+        { code, rev: 0, action: "load", videoId: "not a video" },
+        409,
+      );
+      let rev = 0;
+      for (const [seat, action, videoId] of [
+        [5, "load", "M7lc1UVf-VE"],
+        [1, "pause"],
+        [3, "seek"],
+        [2, "play"],
+        [9, "load", "abcdefghijk"],
+        [4, "replay"],
+        [8, "remove"],
+      ]) {
+        if (action === "seek") {
+          for (const position of [-1, null, "20", 121, 120]) {
+            await roster[seat].post(
+              "music",
+              { code, rev, action, position, duration: 120 },
+              409,
+            );
+          }
+        }
+        await roster[seat].post("music", {
+          code,
+          rev,
+          action,
+          videoId,
+          ...(action === "seek" ? { position: 45, duration: 120 } : {}),
+        });
+        const updates = await Promise.all(streams.map((read) => read("music")));
+        rev++;
+        for (const { music } of updates) {
+          assert.equal(music.rev, rev);
+          assert.equal(
+            music.videoId,
+            action === "remove"
+              ? null
+              : rev < 5
+                ? "M7lc1UVf-VE"
+                : "abcdefghijk",
+          );
+          if (action === "seek") assert.equal(music.position, 45);
+          assert.equal(
+            music.playing,
+            !["pause", "seek", "remove"].includes(action),
+          );
+          assert.equal(music.by, roster[seat].credentials.name);
+        }
+      }
+      await a.post("music", { code, action: "play", rev: 1 }, 409);
       await a.post("move", { code, action: "roll", rev: 0 });
       const next = await Promise.all(
         streams.map((events) => events("state", (s) => s.game.rev === 1)),

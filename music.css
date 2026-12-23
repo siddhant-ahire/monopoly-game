@@ -1,0 +1,210 @@
+#room-music {
+  padding: 11px 14px;
+  border-radius: 18px;
+  min-width: 0;
+}
+#room-music button,
+#room-music label,
+.music-box form,
+.music-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+}
+#room-music button {
+  padding: 7px 9px;
+  border-radius: 11px;
+  background: #e7f1ff;
+  color: #125cc1;
+  font-size: 15px;
+  line-height: 1.12;
+}
+#room-music button:disabled {
+  opacity: 0.55;
+}
+#room-music .music-heading {
+  background: none;
+  padding: 0 3px;
+  text-align: left;
+  font-size: 17px;
+  width: 100%;
+  color: #142f53;
+}
+.music-heading b {
+  margin-left: auto;
+  background: #e7f1ff;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: #1765d9;
+}
+#room-music svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+#room-music .music-heading svg {
+  width: 23px;
+  height: 23px;
+  color: #1765d9;
+}
+#room-music small {
+  font-size: 12px;
+}
+#room-music button:not(.music-heading) small {
+  color: inherit;
+}
+.music-box,
+.music-track {
+  margin-top: 10px;
+}
+.music-box input {
+  border: 1px solid #c0d7ec;
+  background: white;
+  border-radius: 10px;
+  padding: 10px 7px;
+  min-width: 0;
+  flex: 1;
+  font:
+    600 16px Outfit,
+    Mukta;
+  color: #142f53;
+}
+.music-box input::placeholder {
+  font-size: 12px;
+}
+#room-music form button {
+  background: #1265d9;
+  color: white;
+}
+.music-hint {
+  margin-top: 6px;
+}
+.music-by,
+.music-status,
+.music-error {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.music-error,
+.music-status {
+  color: #97361b;
+}
+.music-screen {
+  width: 100%;
+  height: 200px;
+  overflow: hidden;
+  background: #10233f;
+  border-radius: 10px;
+  margin: 7px 0;
+}
+.music-screen iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+#room-music .music-actions button {
+  flex: 1;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 3px;
+}
+#room-music [data-music="remove"] {
+  background: #ffeded;
+  color: #ac2433;
+}
+#room-music label {
+  font-size: 14px;
+  margin-top: 9px;
+}
+#room-music input[type="range"] {
+  min-width: 0;
+  flex: 1;
+  accent-color: #1765d9;
+}
+#room-music .music-enable {
+  width: 100%;
+  justify-content: center;
+  background: #1265d9;
+  color: white;
+  margin: 6px 0;
+}
+
+.game-column {
+  display: contents;
+}
+@media (min-width: 1240px) and (min-height: 591px) {
+  body.live main {
+    align-items: flex-start;
+    gap: clamp(14px, 1.3vw, 28px);
+    padding-inline: clamp(24px, 2.5vw, 60px);
+  }
+  body.live aside {
+    display: contents;
+  }
+  body.live .game-column {
+    display: flex;
+    flex-direction: column;
+    gap: inherit;
+    width: clamp(310px, 23vw, 400px);
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 0 5px 10px;
+  }
+  body.live .game-column > * {
+    flex-shrink: 0;
+  }
+  body.live #room-music {
+    margin-top: 0;
+    width: clamp(300px, 22vw, 440px);
+    max-height: 96%;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 16px;
+  }
+  .music-screen {
+    height: auto;
+    aspect-ratio: 16 / 9;
+    min-height: 200px;
+  }
+  body.live #zoom {
+    left: 12px;
+  }
+}
+.music-seek {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+#room-music .music-seek button {
+  gap: 3px;
+  padding: 0 7px;
+  min-height: 40px;
+  font:
+    700 14px Outfit,
+    sans-serif;
+}
+.music-seek input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 24px;
+  cursor: pointer;
+}
+.music-times {
+  display: flex;
+  justify-content: space-between;
+  font:
+    600 12px Outfit,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #426489;
+}

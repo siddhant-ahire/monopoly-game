@@ -18,6 +18,7 @@ import {
   BookOpen,
   CircleHelp,
   Gift,
+  Music2,
   Dices,
 } from "lucide";
 import {
@@ -102,8 +103,8 @@ const lessons = [
     KeyRound,
     "जागा विकत घ्या",
     "Buy or skip",
-    "मोकळ्या जागेवर आल्यावर पुरेसे पैसे असल्यास ती विकत घ्या किंवा पुढे जा. रंगीत चौकट आणि झेंड्यावरील क्रमांक मालक दाखवतात. खेळाडूच्या नावावर टॅप करून मालमत्ता पाहा.",
-    "Buy an available space if you can afford it, or skip. The border and numbered flag identify its owner. Tap a player to see their property cards.",
+    "मोकळ्या जागेवर आल्यावर पुरेसे पैसे असल्यास ती विकत घ्या किंवा पुढे जा. कार्डचा रंग त्याचा गट दाखवतो. झेंड्यावरील रंग आणि क्रमांक मालक दाखवतात. खेळाडूच्या नावावर टॅप करून मालमत्ता पाहा.",
+    "Buy an available space if you can afford it, or skip. The card colour identifies its set. The flag colour and number identify the owner. Tap a player to see their property cards.",
   ],
   [
     Coins,
@@ -153,6 +154,13 @@ const lessons = [
     "Example · Taj Hotel",
     "₹१,२०० ला खरेदी केल्यावर भाडे ₹२४० आहे. ₹६०० खर्चून पहिला स्तर बांधल्यावर भाडे ₹४८० आणि मालमत्तेचे मूल्य ₹१,८०० होते.",
     "Buy for ₹1,200 and collect ₹240 in rent. Spend ₹600 on the first upgrade to collect ₹480. The property now counts for ₹1,800.",
+  ],
+  [
+    Music2,
+    "संगीत",
+    "Room music",
+    "गाणे शोधण्यासाठी नाव लिहा. YouTube वरून व्हिडिओची लिंक कॉपी करून इथे पेस्ट करा. कोणताही खेळाडू व्हिडिओ चालवू, थांबवू, बदलू किंवा काढू शकतो. वेळपट्टी ओढा किंवा १० सेकंद पुढे किंवा मागे जा. आवाज फक्त तुमच्या उपकरणावर बदलतो.",
+    "Search by name on YouTube, then paste the video link into Room music. Anyone can play, pause, replay, replace or remove the video. Drag the timeline or jump 10 seconds forward or back for everyone. My volume affects only your device.",
   ],
   [
     Footprints,

@@ -18,6 +18,12 @@ Once all seats have connected, other players can continue while someone is offli
 
 Auto Pilot keeps ₹1,000 in reserve for purchases and upgrades. It pays rent in full, declines waiver requests and covers deficits with mortgages before bank sales. Trading requires both players online. Pending offers survive a short reconnect and expire without a transfer after the countdown. After five consecutive offline turns the host can choose **Remove** next to the guest’s name. Their properties return to the bank. Reconnecting resets the counter.
 
+## Room music
+
+In an online room, **Room music** appears in the rightmost column on wide screens and below the Game Log on smaller screens. Enter a song name to search in a new YouTube tab. Paste a public, embeddable YouTube video link and press **Play**. All connected members can pause, play, replay, replace or remove it. Drag the timeline or jump 10 seconds backward or forward for everyone. Seeking while paused keeps the video paused. The volume slider applies only to this device.
+
+The room stores a video ID and a playback clock in memory. Each device streams from YouTube directly. The player loads only after a link is shared. Tap **Tap to listen on this device** if autoplay is blocked. Network buffering, ads and device policies can affect synchronization.
+
 ## Starting cash
 
 Use **Starting budget per player** when creating a room or starting a new offline game. The default is ₹15,000. Enter a positive whole number with up to 12 digits. **Customize by player** lets you override individual amounts, including those of computer players. Blank fields follow the shared amount. Online, the host is player 1 and guests fill the other seats in join order. Changing capacity or reconnecting does not reset anyone’s cash.

@@ -15,6 +15,7 @@ On a fresh machine, install Node 22, Google Chrome and OpenSSL 3, then run `npm 
 | Trigger | Expected result | Automated coverage |
 | --- | --- | --- |
 | Land on each of the 32 default spaces | Marathi and English names exist. Prices match the fixed board table. All 24 available properties can be bought. | qa/rules.test.mjs |
+| Share room music | Check ten subscribers, controls across players, invalid seek positions, stale commands, replay, removal and game revision independence. Two Chrome clients simulate YouTube player events for autoplay, timeline changes, 10-second skips, paused reload, resume and replacement. | qa/api.test.mjs, music.test.mjs |
 | Set starting cash | Verify shared and individual budgets, Devanagari numerals, offline bots, invalid values, new seats, join order, reload and both online balances. | budget.test.mjs, qa/api.test.mjs |
 | Select each board size and start with 10 players | Verify perimeter length, corner roles, board-specific pricing, wrapping, jail, 10 avatars and distinct seats from 4×4 to 12×12. On 4×4 to 6×6, verify one die moves 1–6 spaces and only a six earns a bonus. On 7×7 and larger, verify two dice and a bonus only on double six. Confirm all 10 subscribers see the same roll. | qa/updates.test.mjs, qa/api.test.mjs, updates.test.mjs |
 | Roll a single six or 6 + 6, including repeated rolls or the last turn | Resolve the landing first. Preserve the turn and round through a purchase, card, rescue or waiver. | qa/updates.test.mjs, updates.test.mjs |

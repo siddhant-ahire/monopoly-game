@@ -20,6 +20,86 @@ const sessions = new Map(),
 const member = (u) => [...rooms.values()].find((r) => r.users.includes(u));
 const send = (stream, data) =>
   stream?.write("data: " + JSON.stringify(data) + "\n\n");
+// Playback has its own revision and clock. Music commands never advance the match.
+function musicSnapshot(room, now = Date.now()) {
+  const { at, ...state } = room.music;
+  return {
+    ...state,
+    position: state.position + (state.playing ? (now - at) / 1000 : 0),
+  };
+}
+function changeMusic(room, user, b) {
+  const prev = musicSnapshot(room);
+  if (b.rev !== prev.rev) return false;
+  let { videoId, position, playing } = prev;
+  switch (b.action) {
+    case "load":
+      if (
+        typeof b.videoId !== "string" ||
+        !/^[a-zA-Z0-9_-]{11}$/.test(b.videoId)
+      )
+        return false;
+      videoId = b.videoId;
+      position = 0;
+      playing = true;
+      break;
+    case "play":
+    case "pause":
+      if (!videoId) return false;
+      // Initial buffering can put the video slightly behind the room clock.
+      if (
+        b.action === "pause" &&
+        playing &&
+        Number.isFinite(b.position) &&
+        b.position >= 0 &&
+        Math.abs(b.position - position) <= 5
+      )
+        position = b.position;
+      playing = b.action === "play";
+      break;
+    case "seek":
+      if (
+        !videoId ||
+        !Number.isFinite(b.position) ||
+        b.position < 0 ||
+        !Number.isFinite(b.duration) ||
+        b.duration > Number.MAX_SAFE_INTEGER / 1000 ||
+        b.position >= b.duration
+      )
+        return false;
+      position = b.position;
+      break;
+    case "replay":
+      if (!videoId) return false;
+      position = 0;
+      playing = true;
+      break;
+    case "ended":
+      if (!videoId || !playing) return false;
+      position = 0;
+      playing = false;
+      break;
+    case "remove":
+      videoId = null;
+      position = 0;
+      playing = false;
+      break;
+    default:
+      return false;
+  }
+  room.music = {
+    videoId,
+    position,
+    playing,
+    at: Date.now(),
+    by: user,
+    rev: prev.rev + 1,
+  };
+  const music = musicSnapshot(room);
+  for (const stream of room.streams)
+    send(stream?.res, { type: "music", music });
+  return true;
+}
 function broadcast(r) {
   if (!rooms.has(r.code)) return;
   const now = Date.now();
@@ -41,6 +121,7 @@ function broadcast(r) {
     send(stream?.res, {
       type: "state",
       game: r.game,
+      music: musicSnapshot(r, now),
       users: r.users,
       capacity: r.capacity,
       online: r.streams.map(Boolean),
@@ -259,6 +340,7 @@ export async function api(req, res, next) {
         users: [user],
         streams: [null],
         absent: [],
+        music: { videoId: null, playing: false, position: 0, rev: 0 },
         startingCash,
         budgets,
         game: fresh(1, size, roundLimit, budgets[0]),
@@ -338,6 +420,11 @@ export async function api(req, res, next) {
     }
     if (room.streams[i]?.token !== token)
       return error("Reconnect to the room", 409);
+    if (path === "music") {
+      if (!changeMusic(room, user, b))
+        return error("Playback changed or invalid video. Try again.", 409);
+      return reply();
+    }
     if (path === "resize") {
       if (i !== 0) return error("Only the host can change seats", 403);
       if (room.game.over) return error("Match ended", 409);
