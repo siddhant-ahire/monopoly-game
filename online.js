@@ -9,7 +9,7 @@ import {
 } from "./deals";
 import { offer, selectSale, loanDialog } from "./bank";
 import { callPanel } from "./call";
-import { money, tiles, viewBoard, seats, rentFor } from "./data";
+import { money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
 import { createElement, Video, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
@@ -160,9 +160,70 @@ export async function online({ render, motion, results }) {
     });
     $(".roomhead").insertAdjacentHTML(
       "afterend",
-      '<div class="seats" id="occupancy"></div>',
+      '<div class="seats" id="occupancy"></div><div id="away"></div>',
     );
+    let countdown;
+    function showAway(data) {
+      clearInterval(countdown);
+      const box = $("#away"),
+        { pilot, users, online, game, offlineRounds, seat } = data;
+      box.replaceChildren();
+      if (game.over || !data.ready) return;
+      users.forEach((name, j) => {
+        if (online[j] || game.players[j].out) return;
+        const row = document.createElement("div");
+        const label = document.createElement("span");
+        row.append(label);
+        box.append(row);
+        const rounds = offlineRounds[j];
+        if (pilot?.seat === j && !pilot.running) {
+          const deadline = performance.now() + pilot.remaining;
+          const update = () => {
+            const seconds = Math.max(
+              0,
+              Math.ceil((deadline - performance.now()) / 1000),
+            );
+            label.innerHTML = bi(
+              name + " · " + seconds + " सेकंदांत स्वयंचलित खेळ",
+              "Offline · Auto Pilot in " + seconds + "s",
+            );
+          };
+          update();
+          countdown = setInterval(update, 500);
+        } else
+          label.innerHTML =
+            pilot?.seat === j
+              ? bi(name + " · स्वयंचलित खेळ", "Auto Pilot playing")
+              : bi(name + " · ऑफलाइन", "Offline · " + rounds + " / 5 rounds");
+        if (seat === 0 && j > 0 && rounds >= 5) {
+          const kick = document.createElement("button");
+          kick.innerHTML = bi("हटवा", "Remove");
+          kick.onclick = async () => {
+            if (
+              !confirm(
+                name +
+                  " यांना खेळातून काढायचे? मालमत्ता बँकेकडे जाईल. · Remove " +
+                  name +
+                  " and return their properties to the bank?",
+              )
+            )
+              return;
+            try {
+              await post("kick", {
+                code: data.code,
+                user: name,
+                epoch: data.epoch,
+              });
+            } catch (e) {
+              $("#notice").textContent = e.message;
+            }
+          };
+          row.append(kick);
+        }
+      });
+    }
     function capacityBar(data) {
+      showAway(data);
       const { seat, users, capacity, game } = data;
       $("#occupancy").innerHTML =
         bi(
@@ -222,26 +283,18 @@ export async function online({ render, motion, results }) {
       const active = phase === "request" ? g.owners[n] : i;
       const missing = online.findIndex((v, k) => !v && !g.players[k].out);
       const bankAction =
-        phase === "roll" &&
-        seat === i &&
-        !paused &&
-        !g.over &&
-        missing < 0 &&
-        (g.rev || users.length === latest.capacity)
+        phase === "roll" && seat === i && !paused && !g.over && latest.ready
           ? (action, assets) => {
               if (latest.game.rev === g.rev && latest.seat === seat)
                 act(action, assets);
             }
           : null;
-      render(g, users, seat, bankAction);
+      render(g, users, seat, bankAction, online);
       roll.hidden = false;
       roll.disabled = true;
       prompt.hidden = true;
       prompt.innerHTML = "";
-      if (
-        !g.over &&
-        (paused || missing !== -1 || (!g.rev && users.length < latest.capacity))
-      ) {
+      if (!g.over && (paused || !latest.ready)) {
         roll.innerHTML = paused
           ? bi("पुन्हा जोडत आहे", "Reconnecting…")
           : missing !== -1
@@ -283,9 +336,20 @@ export async function online({ render, motion, results }) {
                 bi("रद्द करा", "Cancel offer") +
                 "</button></footer>"
               : "");
+        const accept = prompt.querySelector("[data-action=accept]");
+        if (accept && !online[i]) accept.disabled = true;
         prompt
           .querySelectorAll("button")
           .forEach((btn) => (btn.onclick = () => act(btn.dataset.action)));
+        return;
+      }
+      if (latest.pilot) {
+        roll.innerHTML = bi(
+          users[latest.pilot.seat] + " · ऑफलाइन",
+          latest.pilot.running
+            ? "Auto Pilot playing"
+            : "Waiting for " + users[latest.pilot.seat] + " · Auto Pilot",
+        );
         return;
       }
       if (active !== seat) {
@@ -302,11 +366,11 @@ export async function online({ render, motion, results }) {
       if (phase === "rescue") {
         roll.hidden = true;
         prompt.hidden = false;
-        prompt.innerHTML = rescueChoices(g);
+        prompt.innerHTML = rescueChoices(g, online);
         prompt.querySelectorAll("[data-action]").forEach((btn) => {
           btn.onclick = async () => {
             const action = btn.dataset.action;
-            const assets = await rescueAction(g, users, action);
+            const assets = await rescueAction(g, users, action, online);
             if (assets && g.rev === latest?.game?.rev && seat === latest.seat)
               act(action, assets);
           };
@@ -421,9 +485,7 @@ export async function online({ render, motion, results }) {
         roll.hidden = false;
         roll.innerHTML = bi(
           "चाल सुरू आहे",
-          data.users[g.motion.i] +
-            " rolled " +
-            g.motion.dice.reduce((a, b) => a + b),
+          data.users[g.motion.i] + " rolled " + diceTotal(g.motion.dice),
         );
         await motion(g.motion);
         animating = false;

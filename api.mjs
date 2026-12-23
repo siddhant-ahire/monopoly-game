@@ -3,7 +3,8 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { fresh, move, removeSeat } from "./match.mjs";
+import { syncPilot, tickPilot, playMove, canRemove } from "./pilot.mjs";
+import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
@@ -13,7 +14,23 @@ const sessions = new Map(),
 const member = (u) => [...rooms.values()].find((r) => r.users.includes(u));
 const send = (stream, data) =>
   stream?.write("data: " + JSON.stringify(data) + "\n\n");
-const broadcast = (r) =>
+function broadcast(r) {
+  if (!rooms.has(r.code)) return;
+  const now = Date.now();
+  syncPilot(r, now);
+  clearTimeout(r.timer);
+  if (r.pilot) {
+    r.timer = setTimeout(
+      () => {
+        if (!rooms.has(r.code)) return;
+        tickPilot(r);
+        broadcast(r);
+      },
+      Math.max(1, r.pilot.due - now),
+    );
+    r.timer.unref();
+  }
+
   r.streams.forEach((stream, i) =>
     send(stream?.res, {
       type: "state",
@@ -21,11 +38,21 @@ const broadcast = (r) =>
       users: r.users,
       capacity: r.capacity,
       online: r.streams.map(Boolean),
+      ready: !!r.ready,
+      offlineRounds: r.absent.map((a) => a?.rounds ?? 0),
+      pilot: r.pilot
+        ? {
+            seat: r.pilot.seat,
+            running: r.pilot.running,
+            remaining: Math.max(0, r.pilot.due - now),
+          }
+        : null,
       seat: i,
       code: r.code,
       epoch: r.epoch,
     }),
   );
+}
 function disconnect(r, i) {
   const stream = r.streams[i];
   if (!stream) return;
@@ -36,6 +63,7 @@ function disconnect(r, i) {
   broadcast(r);
 }
 function remove(r) {
+  clearTimeout(r.timer);
   rooms.delete(r.code);
   for (const conn of r.streams) {
     send(conn?.res, { type: "ended" });
@@ -82,7 +110,7 @@ export async function api(req, res, next) {
       });
       if (room.streams[i]) {
         send(room.streams[i].res, { type: "replaced" });
-        disconnect(room, i);
+        room.streams[i].res.end();
       }
       room.streams[i] = { res, token };
       room.epoch++;
@@ -199,7 +227,8 @@ export async function api(req, res, next) {
       const roundLimit = b.roundLimit ?? null;
       if (roundLimit !== null && !quickRounds.includes(roundLimit))
         return error("Choose 20, 30, 50 or 100 rounds");
-      if (!sizes.includes(size)) return error("Choose board size 8–12");
+      if (!sizes.includes(size))
+        return error(`Choose board size ${sizes[0]}–${sizes.at(-1)}`);
       if (room) return error("You already have a room. Reload to resume.");
       let code;
       do {
@@ -210,6 +239,7 @@ export async function api(req, res, next) {
         capacity,
         users: [user],
         streams: [null],
+        absent: [],
         game: fresh(1, size, roundLimit),
         last: Date.now(),
         epoch: 0,
@@ -256,14 +286,24 @@ export async function api(req, res, next) {
     }
     if (!room || room.code !== b.code) return error("Room closed", 409);
     const i = room.users.indexOf(user);
-    if (path === "leave") {
-      if (i === 0) {
+    if (path === "leave" || path === "kick") {
+      let target = i;
+      if (path === "kick") {
+        if (i !== 0 || room.streams[0]?.token !== token)
+          return error("Host only", 403);
+        target = room.users.indexOf(b.user);
+        if (!canRemove(room, target) || b.epoch !== room.epoch)
+          return error("Player is no longer eligible for removal", 409);
+      }
+      const departing = room.users[target];
+      if (target === 0) {
         remove(room);
         return reply();
       }
-      const conn = room.streams.splice(i, 1)[0];
-      room.users.splice(i, 1);
-      removeSeat(room.game, i, user);
+      const conn = room.streams.splice(target, 1)[0];
+      room.users.splice(target, 1);
+      room.absent.splice(target, 1);
+      removeSeat(room.game, target, departing);
       room.epoch++;
       broadcast(room);
       send(conn?.res, { type: "ended" });
@@ -297,14 +337,10 @@ export async function api(req, res, next) {
       return reply();
     }
     if (path === "move") {
-      if (
-        (!room.game.rev && room.users.length < room.capacity) ||
-        room.streams.some(
-          (stream, index) => !stream && !room.game.players[index].out,
-        )
-      )
-        return error("Waiting for players", 409);
-      if (!move(room.game, room.users, i, b.action, b.rev, undefined, b.assets))
+      if (!room.ready) return error("Waiting for players", 409);
+      if (b.action === "offer" && !room.streams[b.assets?.to])
+        return error("Player is offline", 409);
+      if (!playMove(room, i, b.action, b.rev, b.assets))
         return error("Turn changed", 409);
       broadcast(room);
       return reply();

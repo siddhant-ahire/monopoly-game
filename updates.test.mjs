@@ -29,15 +29,23 @@ try {
     await p.reload();
     await p.waitForSelector("#roll:enabled");
   }
-  for (const size of [8, 10, 11, 12, 9]) {
+  for (const size of [4, 5, 6, 7, 8, 10, 11, 12, 9]) {
     await p.getByLabel("सेटिंग्ज Settings").click();
     await p.selectOption("#total", "10");
     await p.selectOption("#human", "10");
     await p.selectOption("#board-size", String(size));
     await p.locator("dialog footer button").first().click();
     await p.waitForSelector('#board[data-size="' + size + '"]');
+    assert.equal(
+      await p.getAttribute("#board", "data-dice"),
+      size <= 6 ? "1" : "2",
+    );
     assert.equal((await state()).owners.length, 4 * (size - 1));
     assert.equal(await p.locator(".name-tag:visible").count(), 10);
+    if (size <= 7) {
+      await p.waitForTimeout(350);
+      await shot(p, "board-" + size);
+    }
     if (size === 12) await shot(p, "ten");
   }
   const g = fresh(10, 12);
@@ -56,6 +64,25 @@ try {
   await shot(p, "levels");
   await p.setViewportSize({ width: 390, height: 844 });
   await shot(p, "levels-phone");
+  await load(fresh(2, 4));
+  await shot(p, "four-phone");
+  await p.evaluate(() => (Math.random = () => 0.99));
+  await p.click("#roll");
+  await p.waitForSelector("#roll:enabled");
+  assert.match(await p.innerText("#roll"), /Roll again/);
+  const lap = await state();
+  assert.deepEqual(
+    [lap.players[0].pos, lap.players[0].cash, lap.turn],
+    [6, 15000, 0],
+  );
+  assert.doesNotMatch(await p.innerText("#roll"), /Double six/);
+  await p.click("#roll");
+  await p.waitForSelector("#roll:enabled");
+  const secondSix = await state();
+  assert.deepEqual(
+    [secondSix.players[0].pos, secondSix.players[0].cash, secondSix.turn],
+    [0, 17000, 0],
+  );
   const h = fresh();
   h.owners[1] = h.owners[2] = 0;
   h.owners[4] = h.owners[5] = h.owners[6] = 1;

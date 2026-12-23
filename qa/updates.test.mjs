@@ -23,6 +23,26 @@ function invalid(g, a, data = [], who = actor(g)) {
   assert.deepEqual(g, old);
 }
 for (const size of sizes) {
+  test("Dice count, movement and bonus on " + size + " × " + size, () => {
+    for (let a = 1; a <= 6; a++) {
+      for (let b = 1; b <= (size <= 6 ? 1 : 6); b++) {
+        const g = fresh(2, size),
+          values = size <= 6 ? [a] : [a, b];
+        let index = 0;
+        play(g, "roll", [], 0, () => (values[index++] ?? 1) - 1);
+        assert.deepEqual(g.motion.dice, values);
+        const steps = values.reduce((sum, v) => sum + v);
+        const edge = size - 1;
+        assert.equal(g.players[0].pos, steps === 3 * edge ? edge : steps);
+        const bonus = size <= 6 ? a === 6 : a === 6 && b === 6;
+        if (g.phase === "buy") play(g, "buy");
+        if (g.phase === "card") play(g, "continue");
+        assert.equal(g.turn, bonus ? 0 : 1);
+        assert.equal(Boolean(g.bonus), bonus);
+      }
+    }
+  });
+
   test(
     "Board " + size + " · 10 seats, 4 corners, wrapping and independent prices",
     () => {
@@ -43,13 +63,14 @@ for (const size of sizes) {
       );
       g.turn = 9;
       g.players[9].pos = n - 1;
-      play(g, "roll");
+      const rollTwo = () => (size <= 6 ? 1 : 0);
+      play(g, "roll", [], 9, rollTwo);
       play(g, "buy");
       assert.equal(g.players[9].cash, 15900);
       assert.equal(g.turn, 0);
       assert.equal(g.round, 2);
       g.players[0].pos = 3 * (size - 1) - 2;
-      play(g, "roll");
+      play(g, "roll", [], 0, rollTwo);
       assert.equal(g.players[0].pos, size - 1);
       assert.equal(g.players[0].cash, 14500);
       assert.equal(propertyValue(g, n - 1), t[n - 1].price);

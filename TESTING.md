@@ -6,7 +6,7 @@ On a fresh machine, install Node 22, Google Chrome and OpenSSL 3, then run `npm 
 
 ## Reading a run
 
-- Open [test-results/index.html](test-results/index.html) for the latest run. Expand a group to see its log. Each browser workflow is one group even when it performs multiple checks. The Node test count includes nested tests. Three tests simulate 900 matches with two to four players. Five additional matches exercise ten players on every board size.
+- Open [test-results/index.html](test-results/index.html) for the latest run. Expand a group to see its log. Each browser workflow is one group even when it performs multiple checks. The Node test count includes nested tests. Three tests simulate 900 matches with two to four players. Nine additional matches exercise ten players on every board size.
 - [test-results/results.json](test-results/results.json) contains group names, status, durations in seconds and logs. Failures return a nonzero process exit code. Browser groups have a three-minute limit each. A failed build prevents browser tests from running. Remaining groups continue after a failed workflow.
 - Screenshots are grouped by run in `test-results/tycoon-*/`. They illustrate states reached in the browser. Automated checks use game state, UI assertions, frame samples and media statistics. The report requires no screenshot approval.
 
@@ -15,8 +15,8 @@ On a fresh machine, install Node 22, Google Chrome and OpenSSL 3, then run `npm 
 | Trigger | Expected result | Automated coverage |
 | --- | --- | --- |
 | Land on each of the 32 default spaces | Marathi and English names exist. Prices match the fixed board table. All 24 available properties can be bought. | qa/rules.test.mjs |
-| Select each board size and start with 10 players | Verify perimeter length, corner roles, board-specific pricing, wrapping, jail, 10 avatars and distinct seats. Confirm all 10 subscribers see the same roll. | qa/updates.test.mjs, qa/api.test.mjs, updates.test.mjs |
-| Roll 6 + 6, including repeated rolls or the last turn | Resolve the landing first. Preserve the turn and round through a purchase, card, rescue or waiver. | qa/updates.test.mjs, updates.test.mjs |
+| Select each board size and start with 10 players | Verify perimeter length, corner roles, board-specific pricing, wrapping, jail, 10 avatars and distinct seats from 4×4 to 12×12. On 4×4 to 6×6, verify one die moves 1–6 spaces and only a six earns a bonus. On 7×7 and larger, verify two dice and a bonus only on double six. Confirm all 10 subscribers see the same roll. | qa/updates.test.mjs, qa/api.test.mjs, updates.test.mjs |
+| Roll a single six or 6 + 6, including repeated rolls or the last turn | Resolve the landing first. Preserve the turn and round through a purchase, card, rescue or waiver. | qa/updates.test.mjs, updates.test.mjs |
 | Offer cash or multiple deeds, decline, cancel, reload, leave | Only the recipient can accept. Check funds and ownership again. Preserve real construction, synchronize both accounts and discard invalid offers. | qa/updates.test.mjs, updates.test.mjs |
 | Collect or split a colour set | All active deeds in a full group earn level 3 rent. Breaking it restores underlying levels. Compare the 3D board, badges and portfolio. | qa/updates.test.mjs, updates.test.mjs |
 | Run out of cash after rent | Allow continuing at zero. For a deficit combine sales, mortgage and trades. Check cancellation, refusal, loan payoff and resuming a saved deficit. Eliminate only after all assets are gone. | qa/rules.test.mjs, qa/updates.test.mjs, updates.test.mjs, bank-online.test.mjs |
@@ -37,6 +37,7 @@ On a fresh machine, install Node 22, Google Chrome and OpenSSL 3, then run `npm 
 | Play 300 matches for each of 2, 3 and 4 seats | Seeds 1–300 per size. Check turn validity, balances, ownership, debt cleanup and termination after each sequence. A failure includes seed and revision. | qa/rules.test.mjs |
 | Register, log in, log out or use an invalid account | Accept Marathi names. Reject invalid and duplicate registrations and wrong passwords. Logout clears session. | qa/api.test.mjs, online.test.mjs |
 | Create, join, resize and close a room | Normalize pasted codes. Distinguish missing and full rooms. Only the host can change capacity. Wait for seats and retire the closed code. | qa/api.test.mjs, online.test.mjs |
+| Disconnect during play | Verify the 60-second boundary with a simulated clock, bonus rolls, rent, waiver requests, mortgage before sale, paused empty rooms, interrupted trades and five-turn removal eligibility. Two Chrome clients also exercise a shortened countdown, rent and return. | qa/pilot.test.mjs, qa/kick.test.mjs, qa/api.test.mjs, bank-online.test.mjs |
 | Reload a tab or reconnect after a disconnect | Restore seat, replace old stream, reject old call signals, keep game state synchronized. | qa/api.test.mjs, online.test.mjs |
 | Create a room via HTTPS, join via HTTP | Verify the temporary IP certificate using its own CA. Secure session cookie works and both listeners reach the same room. | qa/https.test.mjs |
 | Camera unavailable, audio autoplay blocked, mute, unmute and hang up | Recover audio on a tap. Verify inbound audio energy and playback in Chrome and mobile-size WebKit. Check host video reaches three Chrome guests and hang-up stops local tracks. | online.test.mjs |

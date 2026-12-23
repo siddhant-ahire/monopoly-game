@@ -395,3 +395,28 @@ body.live #prompt > div {
   background: #ffda77;
   color: #142f53;
 }
+#away > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-top: 6px;
+  background: #fff1ce;
+  color: #743f0b;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+#away small {
+  font-size: 12px;
+  color: #804814;
+}
+#away button {
+  padding: 6px 10px;
+  background: white;
+  color: #95222c;
+  border: 1px solid #efb7ac;
+  border-radius: 9px;
+  font-size: 14px;
+}

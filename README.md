@@ -8,15 +8,21 @@ Open `/?solo` for offline play. Offline game data stays in local storage. Online
 
 ## Room size and Wi-Fi
 
-Choose a board from 8×8 through 12×12 and 2–10 total seats including the host. Board size stays fixed for that game. The 9×9 default keeps the original 32 spaces. Each size adds or removes one space per edge. The host can edit Seats next to the occupancy count. Occupied seats cannot be removed. The first roll waits for every seat. After play begins, adding a seat allows another guest to join with ₹15,000 without pausing for an empty seat. Each device needs a different account. A reload restores its seat.
+Choose a board from 4×4 through 12×12 and 2–10 total seats including the host. Board size stays fixed for that game. The 9×9 default keeps the original 32 spaces. Each size adds or removes one space per edge. All sizes keep four corners, two Chance spaces and two Treasure spaces. The 4×4 pairs Taj Hotel with Rani Baug, and Sea Link with Ghatkopar. On 5×5 and 6×6 each edge is one colour set. From 7×7 upward each edge has two sets. The host can edit Seats next to the occupancy count. Resizing only removes empty seats. The first roll waits for every seat. After play begins, adding a seat allows another guest to join with ₹15,000 without pausing for an empty seat. Each device needs a different account. A reload restores its seat.
 
 For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm run lan` with the current Wi-Fi IP in place of the example address. The same process serves both `http://localhost:5173` and `http://192.168.0.102:4173`. Running independent development and production servers creates separate room registries. Plain HTTP on a LAN is for trusted test networks only. Use test passwords. Mobile camera and microphone require HTTPS.
+
+## Auto Pilot in online rooms
+
+Once all seats have connected, other players can continue while someone is offline. If an absent player needs to act, the server waits 60 seconds, then runs their turn with normal dice, bonus rolls, cards and rent. Rejoining restores control at the next unresolved decision. If all remaining players are offline the match pauses.
+
+Auto Pilot keeps ₹1,000 in reserve for purchases and upgrades. It pays rent in full, declines waiver requests and covers deficits with mortgages before bank sales. Trading requires both players online. Pending offers survive a short reconnect and expire without a transfer after the countdown. After five consecutive offline turns the host can choose **Remove** next to the guest’s name. Their properties return to the bank. Reconnecting resets the counter.
 
 ## Rules and controls
 
 - Select the game mode when creating a room or opening Settings in offline play. **Classic** is the default and has no round limit. **Quick** offers 20, 30, 50 or 100 rounds. The last remaining player wins in either mode. At the Quick limit, highest net worth wins and tied leaders share the win.
 - After an offline round limit, choose **Results → Continue in Classic** to carry balances, loans, upgrades and ownership into the next round. This also works with earlier saves that ended at round 20. Use the same browser profile and URL as the original offline match.
-- Roll two sixes to earn another roll after you resolve the current space. This also applies to the final turn of a Quick game.
+- On 4×4 through 6×6, roll one die and earn another roll on a six. On 7×7 through 12×12, roll two dice and earn another roll only on double six. Resolve the current space first. This also applies to the final turn of a Quick game.
 - Before rolling, choose **Trade** to exchange multiple deeds and rupees. Both sides must give something, with at least one deed in the trade. The recipient accepts or declines. The proposer may cancel. The offer freezes play until resolved. Mortgaged cards are excluded. Offline bots accept if they receive at least as much value as they give.
 - Choose **Sell assets** before rolling to sell to the bank. At zero cash, you can continue with property. When cash is negative, use **Sell to bank**, **Trade** for cash or **Mortgage**. Combine options until the deficit is covered or the last property is gone. A declined or cancelled offer returns to these choices. At zero or below, pledged cards may be sold with their loan payoff deducted. Elimination requires both nonpositive cash and no remaining property.
 - A complete colour set charges level 3 rent. A mortgaged deed counts toward ownership but earns no rent. The bonus affects rent only. Actual upgrades transfer with a traded deed, while sales to the bank clear the upgrades. The coloured flames and L1–L3 badges show effective rent levels.

@@ -11,6 +11,10 @@ import {
 } from "./deals";
 import {
   viewBoard,
+  diceCount,
+  diceTotal,
+  rollDice,
+  bonusLog,
   atRoundLimit,
   seats,
   rentLevel,
@@ -44,6 +48,7 @@ import {
   Minus,
   Maximize,
   Dices,
+  Dice5,
   History,
   Building2,
   X,
@@ -376,7 +381,10 @@ async function localAction(action, assets) {
   } else return localLoan(action, assets);
   save();
 }
-function render(bankAction = solo && !busy && !s.over ? localAction : null) {
+function render(
+  bankAction = solo && !busy && !s.over ? localAction : null,
+  connected,
+) {
   viewBoard(s);
   if (solo && s.turn >= s.humans) bankAction = null;
 
@@ -396,7 +404,13 @@ function render(bankAction = solo && !busy && !s.over ? localAction : null) {
   );
   $("#tools").lastChild.disabled = busy;
   const canSell = holdings(s, s.turn, s.players[s.turn].cash <= 0).length > 0;
-  const canTrade = s.players.some((p, j) => !p.out && holdings(s, j).length);
+  const canTrade = s.players.some(
+    (p, j) =>
+      j !== s.turn &&
+      !p.out &&
+      connected?.[j] !== false &&
+      (holdings(s, s.turn).length || holdings(s, j).length),
+  );
   const controls = bankAction && s.players.length > 1 && (canTrade || canSell);
   $("#players").innerHTML =
     "<h3>" +
@@ -450,6 +464,7 @@ function render(bankAction = solo && !busy && !s.over ? localAction : null) {
       const d = await offerDialog(
         s,
         names.map((pair) => pair[1]),
+        connected,
       );
       if (d) bankAction("offer", d);
     };
@@ -481,7 +496,7 @@ function render(bankAction = solo && !busy && !s.over ? localAction : null) {
   );
   roll.disabled = busy;
   roll.innerHTML =
-    icon(Dices) +
+    icon(diceCount(s.size) === 1 ? Dice5 : Dices) +
     (s.over
       ? bi("निकाल", "Results")
       : busy
@@ -489,8 +504,12 @@ function render(bankAction = solo && !busy && !s.over ? localAction : null) {
         : solo && !humanLeft()
           ? bi("संगणकाची चाल", "Next bot turn")
           : s.bonus
-            ? bi("६ + ६ · पुन्हा टाका", "Double six · Roll again")
-            : bi("फासे टाका", "Roll Dice"));
+            ? diceCount(s.size) === 1
+              ? bi("६ · पुन्हा टाका", "Six · Roll again")
+              : bi("६ + ६ · पुन्हा टाका", "Double six · Roll again")
+            : diceCount(s.size) === 1
+              ? bi("फासा टाका", "Roll die")
+              : bi("फासे टाका", "Roll Dice"));
   $("#history").innerHTML =
     "<h3>" +
     icon(History) +
@@ -682,13 +701,19 @@ async function turn() {
   delete s.pendingPurchase;
   if (s.rescue) return finishTurn(true);
   if (!resumingPurchase) {
-    let dice = [1, 2].map(() => 1 + Math.floor(Math.random() * 6)),
-      sum = dice[0] + dice[1];
-    s.bonus = sum === 12;
+    const {
+      dice,
+      steps: sum,
+      bonus,
+    } = rollDice(s.size, (max) => Math.floor(Math.random() * max));
+    s.bonus = bonus;
     render();
     tone(240);
     await toss(dice);
-    log(m + " · फासे " + sum, e + " rolled " + sum);
+    log(
+      m + (dice.length === 1 ? " · फासा " : " · फासे ") + sum,
+      e + " rolled " + sum,
+    );
     for (let j = 0; j < sum; j++) {
       p.pos = (p.pos + 1) % tiles.length;
       await walk(i, p.pos, s.players, j === sum - 1);
@@ -829,11 +854,7 @@ async function finishTurn(offerAtZero = false) {
   }
   await delay(500);
   if (s.players.filter((p) => !p.out).length === 1) s.over = true;
-  else if (s.bonus && !p.out)
-    log(
-      m + " · ६ + ६! पुन्हा फासे टाका",
-      e + " rolled double six · Roll again",
-    );
+  else if (s.bonus && !p.out) log(...bonusLog(s.size, m, e));
   else
     do {
       s.turn = (s.turn + 1) % s.players.length;
@@ -942,16 +963,16 @@ if (solo) {
   };
   sync(s.players, s.owners, s.levels);
   await online({
-    render(game, users, seat, bankAction) {
+    render(game, users, seat, bankAction, connected) {
       s = game;
       users.forEach((name, i) => (names[i][1] = name));
-      render(bankAction);
+      render(bankAction, connected);
       document.querySelectorAll(".player")[seat].classList.add("self");
     },
     async motion({ dice, i, from }) {
       busy = true;
       try {
-        const steps = dice[0] + dice[1];
+        const steps = diceTotal(dice);
         await toss(dice);
         for (let j = 1; j <= steps; j++) {
           const pos = (from + j) % tiles.length;

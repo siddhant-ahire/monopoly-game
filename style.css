@@ -127,12 +127,13 @@ canvas {
 #logo {
   pointer-events: none;
   position: absolute;
-  top: 40%;
+  top: calc(49% - 9% * var(--harbour-scale, 1));
   width: 100%;
   text-align: center;
   color: white;
   font: 800 7.2cqw/1.18 Mukta;
-  transform: rotate(-5deg);
+  transform-origin: center top;
+  transform: scale(var(--harbour-scale, 1)) rotate(-5deg);
   -webkit-text-stroke: 1.25cqw #102f56;
   paint-order: stroke fill;
   text-shadow:

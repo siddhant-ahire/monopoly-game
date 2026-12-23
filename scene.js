@@ -1,6 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { tiles, people, money } from "./data";
+import { tiles, people, money, diceCount } from "./data";
 const scene = new T.Scene(),
   cam = new T.OrthographicCamera(-6.35, 6.35, 6.75, -6.85, 0.1, 100);
 cam.position.set(0, 16, 10);
@@ -271,30 +271,31 @@ function model(p, type, i = 0) {
   }
   return g;
 }
+const harbour = group(scene);
 const cells = [],
   markers = [],
   boats = [];
 for (let j = -6; j <= 6; j++) {
-  let g = model(scene, "tower", j + 6);
+  let g = model(harbour, "tower", j + 6);
   g.position.set(j * 0.49, -0.07, -3.36 + Math.abs(j) * 0.055);
   g.scale.set(0.88, 0.9 + Math.cos(j * 4) * 0.44, 1);
 }
-box(scene, "#ffda91", 6.85, 0.24, 1.1, 0, 0.04, -2.98, 0.12);
-box(scene, "#c48451", 6.75, 0.095, 1.13, 0, 0.07, -2.98);
+box(harbour, "#ffda91", 6.85, 0.24, 1.1, 0, 0.04, -2.98, 0.12);
+box(harbour, "#c48451", 6.75, 0.095, 1.13, 0, 0.07, -2.98);
 for (let [type, x, s] of [
   ["gate", 0, 2.04],
   ["taj", -1.91, 1.68],
   ["tower", 1.5, 1.55],
   ["house", 2.45, 1.6],
 ]) {
-  let g = model(scene, type);
+  let g = model(harbour, type);
   g.position.set(x, 0.16, -2.42);
   g.scale.set(s, s * 1.24, s);
   g.rotation.x = -0.38;
   g.rotation.y = x * -0.07;
 }
 for (let x of [-3.08, -1.03, 1, 2.01, 3.05]) {
-  let g = group(scene, x, 0.16, -2.56);
+  let g = group(harbour, x, 0.16, -2.56);
   palm(g, 0, 0, 1.5);
 }
 for (let [x, z] of [
@@ -303,7 +304,7 @@ for (let [x, z] of [
   [-2.67, 3.87],
   [2.88, 3.79],
 ]) {
-  let g = group(scene, x, 0, z);
+  let g = group(harbour, x, 0, z);
   boats.push(g);
   box(g, white, 0.47, 0.12, 0.2, 0, 0.05, 0, 0.055);
   cyl(g, navy, 0.012, 0.54, 0, 0.29, 0);
@@ -331,6 +332,10 @@ function buildCells() {
   edge = tiles.length / 4;
   board.dataset.size = edge + 1;
   const scale = 9 / (edge + 1);
+  // Fit the centrepiece to the clear space inside the ring of tiles.
+  const innerScale = Math.min(1, (scale * (edge - 1)) / 7);
+  harbour.scale.setScalar(innerScale);
+  board.style.setProperty("--harbour-scale", innerScale);
   tiles.forEach(({ mr, en, type, color, price }, i) => {
     const x = T.MathUtils.clamp(
       Math.abs(i - 1.5 * edge) - edge,
@@ -383,7 +388,7 @@ for (let [k, c] of [
   [-1, "#22519e"],
   [1, "#ff6746"],
 ]) {
-  let g = group(scene, k * 2.5, 0.05, 2.16);
+  let g = group(harbour, k * 2.5, 0.05, 2.16);
   g.rotation.y = -0.21 * k;
   g.userData.deck = k;
   for (let j = 0; j < 5; j++)
@@ -822,6 +827,7 @@ function addFlames(border, owner, level, index) {
 export function sync(players, owners, levels, labels = [], loans = []) {
   if (tiles.length !== cells.length) {
     buildCells();
+    arrangeDice();
     road.material.map.dispose();
     road.material.dispose();
     road.material = track();
@@ -884,7 +890,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
   });
 }
 const dice = [-1, 1].map((k, i) => {
-  let g = group(scene, k * 0.56, 0.56, 2.24 + i * 0.21);
+  let g = group(harbour, k * 0.56, 0.56, 2.24 + i * 0.21);
   box(g, "#fffcf4", 0.93, 0.93, 0.93, 0, 0, 0, 0.13);
   for (let [v, x, y] of [
     [1, -1, 0],
@@ -918,10 +924,20 @@ function face(i, v, t = 1) {
     (yaw[v] * Math.PI) / 2 + 0.03 * k,
   );
   g.position.y = 0.56 + Math.abs(Math.sin(t * Math.PI * 3)) * t * 1.32;
-  g.position.x = k * (0.56 + 0.33 * Math.sin(t * Math.PI));
+  g.position.x = dice[1].visible
+    ? k * (0.56 + 0.33 * Math.sin(t * Math.PI))
+    : 0;
 }
-face(0, 5);
-face(1, 3);
+function arrangeDice() {
+  const count = diceCount(edge + 1);
+  dice[1].visible = count === 2;
+  dice[0].position.z = count === 1 ? 2.35 : 2.24;
+  dice[0].scale.setScalar(count === 1 ? 1.18 : 1);
+  face(0, 5);
+  face(1, 3);
+  board.dataset.dice = String(count);
+}
+arrangeDice();
 function animate(ms, fn) {
   return new Promise((done) => {
     let start = performance.now();
@@ -950,10 +966,11 @@ export function interact(click) {
     );
     let obj = ray.intersectObjects([
       ...cells,
-      ...dice,
-      ...scene.children.filter((o) => o.userData.deck),
+      ...dice.filter((d) => d.visible),
+      ...harbour.children.filter((o) => o.userData.deck),
     ])[0]?.object;
-    while (obj && obj.parent !== scene) obj = obj.parent;
+    while (obj && obj.parent !== scene && obj.parent !== harbour)
+      obj = obj.parent;
     return obj;
   }
   board.onpointermove = (e) => {

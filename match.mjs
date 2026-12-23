@@ -1,6 +1,8 @@
 import { randomInt } from "node:crypto";
 import {
   boardFor,
+  rollDice,
+  bonusLog,
   atRoundLimit,
   rentLevel,
   rentFor,
@@ -98,10 +100,7 @@ export function move(
     }
     if (g.bonus && !p.out && g.players.filter((p) => !p.out).length > 1) {
       g.phase = "roll";
-      log(
-        name + " · ६ + ६! पुन्हा फासे टाका",
-        name + " rolled double six · Roll again",
-      );
+      log(...bonusLog(g.size, name, name));
       return;
     }
     delete g.bonus;
@@ -195,11 +194,13 @@ export function move(
   }
   commit();
   if (action === "roll") {
-    const dice = [random(6) + 1, random(6) + 1],
-      steps = dice[0] + dice[1];
-    g.bonus = steps === 12;
+    const { dice, steps, bonus } = rollDice(g.size, random);
+    g.bonus = bonus;
     g.motion = { dice, i, from: p.pos };
-    log(name + " · फासे " + steps, name + " rolled " + steps);
+    log(
+      name + (dice.length === 1 ? " · फासा " : " · फासे ") + steps,
+      name + " rolled " + steps,
+    );
     if (p.pos + steps >= tiles.length) {
       p.cash += 2000;
       log(name + " · +₹2,000", name + " passed Start");

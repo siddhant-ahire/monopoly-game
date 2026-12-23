@@ -79,7 +79,7 @@ export function sellDialog(g) {
     },
   );
 }
-export function offerDialog(g, names) {
+export function offerDialog(g, names, online) {
   const i = g.turn;
   const side = (
     j,
@@ -92,7 +92,7 @@ export function offerDialog(g, names) {
     bi("व्यवहार", "Make a trade"),
     bi("प्रस्ताव पाठवा", "Send offer"),
     bi("रद्द करा", "Cancel"),
-    `<label class="deal-price">${bi("व्यवहार कोणाशी?", "Trade with")}<select id="trade-to">${g.players.map((p, j) => (j === i || p.out ? "" : `<option value="${j}">${names[j]}</option>`)).join("")}</select></label>
+    `<label class="deal-price">${bi("व्यवहार कोणाशी?", "Trade with")}<select id="trade-to">${g.players.map((p, j) => (j === i || p.out || online?.[j] === false ? "" : `<option value="${j}">${names[j]}</option>`)).join("")}</select></label>
  <div class="deal-sides">${side(i, "give")}<div id="trade-request"></div></div>
  <output></output>`,
     (d, submit) => {
@@ -191,12 +191,13 @@ export function readLimit(root) {
     : null;
 }
 
-export function rescueChoices(g) {
+export function rescueChoices(g, online) {
   const i = g.turn,
     cash = g.players[i].cash,
     free = holdings(g, i).length > 0;
   const buyer = g.players.some(
-    (p, j) => j !== i && !p.out && (cash === 0 || p.cash > 0),
+    (p, j) =>
+      j !== i && !p.out && online?.[j] !== false && (cash === 0 || p.cash > 0),
   );
   const option = (action, m, e, enabled = true) =>
     `<button type="button" data-action="${action}" ${enabled ? "" : "disabled"}>${bi(m, e)}</button>`;
@@ -226,12 +227,12 @@ export function rescueDialog(g) {
     d.showModal();
   });
 }
-export async function rescueAction(g, names, action) {
+export async function rescueAction(g, names, action, online) {
   switch (action) {
     case "keep":
       return [];
     case "offer":
-      return offerDialog(g, names);
+      return offerDialog(g, names, online);
     case "mortgage":
       return (await loanDialog(g, false, true))?.assets;
     case "cashOut":

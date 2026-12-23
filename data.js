@@ -52,7 +52,21 @@ const original = `सुरुवात|Start|start
             : 1000 + group * 400 + (i % 4) * 100;
     return { mr, en, type, price, group, color: colors[group] };
   });
-export const sizes = [8, 9, 10, 11, 12];
+export const sizes = [4, 5, 6, 7, 8, 9, 10, 11, 12];
+export const diceCount = (size = 9) => (size <= 6 ? 1 : 2);
+export const diceTotal = (dice) => dice.reduce((sum, v) => sum + v, 0);
+export function rollDice(size, random) {
+  const dice = Array.from({ length: diceCount(size) }, () => random(6) + 1);
+  return { dice, steps: diceTotal(dice), bonus: dice.every((v) => v === 6) };
+}
+export function bonusLog(size, mr, en) {
+  return diceCount(size) === 1
+    ? [mr + " · ६! पुन्हा फासा टाका", en + " rolled a six · Roll again"]
+    : [
+        mr + " · ६ + ६! पुन्हा फासे टाका",
+        en + " rolled double six · Roll again",
+      ];
+}
 export const seats = Array.from({ length: 9 }, (_, i) => i + 2);
 const additions = [
   [
@@ -72,13 +86,23 @@ function makeBoard(size) {
   const edge = size - 1;
   return additions.flatMap((extra, side) => {
     const row = original.slice(side * 8, side * 8 + 8);
-    if (size === 8) row.splice(7, 1);
+    // Every edge keeps its corner and event. On the smallest board keep
+    // Taj Hotel, Rani Baug, Sea Link and Ghatkopar as the four properties.
+    if (size === 4) row.splice(1, 1);
+    row.splice(edge);
     for (const text of extra.slice(0, Math.max(0, size - 9))) {
       const [mr, en, type] = text.split("|");
       row.splice(4, 0, { mr, en, type });
     }
     return row.map((t, j) => {
-      const group = side * 2 + Number(j >= Math.ceil(edge / 2));
+      // Use pairs across adjacent edges on 4×4, then one set per edge
+      // until there are enough properties for two sets per edge.
+      const group =
+        size === 4
+          ? Math.floor(side / 2)
+          : size < 7
+            ? side
+            : side * 2 + Number(j >= Math.ceil(edge / 2));
       const price =
         t.price === 0
           ? 0

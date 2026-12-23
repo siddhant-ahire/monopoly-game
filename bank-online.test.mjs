@@ -4,13 +4,28 @@ import { mkdtemp, readFile, writeFile, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+const pilot = !!process.env.TEST_PILOT;
 const rescue = !!process.env.TEST_RESCUE;
 const treasure = !!process.env.TEST_TREASURE;
 const mortgage = !!process.env.TEST_LOAN;
 const tmp = await mkdtemp(tmpdir() + "/bank-match-");
-for (const file of ["api.mjs", "server.mjs", "package.json", "data.js"])
+for (const file of [
+  "api.mjs",
+  "pilot.mjs",
+  "server.mjs",
+  "package.json",
+  "data.js",
+])
   await copyFile(file, tmp + "/" + file);
-const engine = await readFile("match.mjs", "utf8");
+let engine = await readFile("match.mjs", "utf8");
+if (pilot) {
+  const source = await readFile("pilot.mjs", "utf8");
+  await writeFile(
+    tmp + "/pilot.mjs",
+    source.replace(/grace\s*=\s*60000/, "grace = 3000"),
+  );
+  engine = engine.replace("random = randomInt", "random = () => 0");
+}
 await writeFile(
   tmp + "/match.mjs",
   treasure
@@ -24,6 +39,7 @@ export function fresh(n){
  g.players[0]={pos:26,cash:${mortgage ? 2700 : 700}}
  g.owners[1]=0;g.owners[2]=0;g.levels[2]=1
  g.phase='buy'
+ if(${pilot}){g.players[0].cash=15000}
  if(${rescue}){g.phase='rescue';g.players[0].cash=-1080}
  return g
 }`,
@@ -59,6 +75,27 @@ try {
   );
   await guest.fill("#code", await host.innerText("#copy span"));
   await guest.click(".secondary");
+  if (pilot) {
+    await host.click("[data-action=buy]");
+    await guest.waitForSelector("#roll:enabled");
+    const url = guest.url();
+    await guest.goto("about:blank");
+    await host.getByText(/Offline · Auto Pilot in/).waitFor();
+    await host.screenshot({
+      path: process.env.SHOTS + "/auto-pilot.png",
+      fullPage: true,
+    });
+    await host.waitForSelector("#roll:enabled");
+    assert.match(await host.locator(".player").nth(1).innerText(), /13,080/);
+    assert.equal(await host.locator("#make-trade").count(), 0);
+    await guest.goto(url);
+    await guest.waitForSelector("#roll:disabled");
+    await host.waitForSelector("#make-trade");
+    assert.equal(await host.locator("#away>div").count(), 0);
+    console.log("Offline guest rolled, paid rent and reconnected");
+    await browser.close();
+    process.exit(0);
+  }
   if (rescue) {
     async function offer() {
       await host.click("[data-action=offer]:enabled");

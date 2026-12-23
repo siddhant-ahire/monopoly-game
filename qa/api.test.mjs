@@ -137,17 +137,27 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
     },
   );
   await t.test(
-    "Offline guest blocks movement, concurrent rolls commit exactly once",
+    "Offline guest does not block movement, concurrent rolls commit exactly once",
     async () => {
       const third = await c.events();
       await c.post("logout");
       await host("state", (s) => s.users.length === 3 && s.online[2] === true);
-      await host("state", (s) => s.users.length === 3 && !s.online[2]);
+      const { epoch: nextEpoch } = await host(
+        "state",
+        (s) => s.users.length === 3 && !s.online[2],
+      );
       const roll = { code, rev: 0, action: "roll" };
-      await a.post("move", roll, 409);
-      await c.post("login", c.credentials);
-      assert.equal((await c.post("session")).room, code);
-      await c.events();
+      await b.post("kick", { code, user: c.credentials.name }, 403);
+      await a.post(
+        "kick",
+        { code, user: c.credentials.name, epoch: nextEpoch },
+        409,
+      );
+      await a.post(
+        "move",
+        { code, action: "offer", rev: 0, assets: { to: 2 } },
+        409,
+      );
       await b.post("move", roll, 409);
       const responses = await Promise.allSettled([
         a.post("move", roll),
@@ -162,6 +172,10 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
         [host, guest].map((stream) => stream("state", (s) => s.game.rev === 1)),
       );
       assert.deepEqual(g.game, h.game);
+      assert.equal(g.online[2], false);
+      await c.post("login", c.credentials);
+      assert.equal((await c.post("session")).room, code);
+      await c.events();
       assert.equal(
         h.game.logs.filter((l) => l[1].includes(" rolled ")).length,
         1,
@@ -180,8 +194,17 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
   await t.test(
     "Ten concurrent players share a 12 × 12 board and synchronize their first roll",
     async () => {
-      for (const size of [7, 13, "10", 8.5])
+      for (const size of [3, 13, "10", 4.5])
         await a.post("create", { size }, 400);
+      for (const size of [4, 5, 6, 7]) {
+        const { code } = await a.post("create", { size });
+        const read = await a.events();
+        const { game } = await read();
+        assert.equal(game.size, size);
+        assert.equal(game.owners.length, 4 * (size - 1));
+        await a.post("leave", { code });
+        await read("ended");
+      }
       const { code } = await a.post("create", { capacity: 10, size: 12 });
       const roster = [
         a,
