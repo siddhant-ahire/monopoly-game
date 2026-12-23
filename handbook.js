@@ -177,6 +177,15 @@ const lessons = [
     "Play locally with friends or bots. Bots ask for a waiver if paying would leave them under ₹2,000. Bot owners grant it in that case if they hold at least ₹2,000. If all humans are eliminated, use Next bot turn to watch the remaining players.",
   ],
 ];
+export function rentLadder(tile, activeLevel = null) {
+  return `<div class="ladder" role="group" aria-label="स्तरानुसार भाडे · Rent by level">${[0, 1, 2, 3]
+    .map((level) => {
+      const label = level ? `स्तर ${level}<small>Level ${level}</small>` : "मूळ<small>Base</small>";
+      const current = level === activeLevel ? ' aria-current="true"' : "";
+      return `<span${current}>${label}<b>${money((tile.price / 5) * 2 ** level)}</b></span>`;
+    })
+    .join("")}</div>`;
+}
 function rates() {
   return `<label class="lookup"><input type="search" placeholder="जागा शोधा · Find a place" aria-label="जागा शोधा · Find a place"></label>
  <p>${bi("मूळ भाडे आणि प्रत्येक स्तरानंतरचे भाडे", "Base rent and rent after each upgrade")}</p>
@@ -187,7 +196,7 @@ function rates() {
        : `<section style="--district:${t.color}" data-name="${t.mr} ${t.en.toLowerCase()}">
  <h4>${bi(t.mr, t.en)}</h4>
  ${metric("किंमत", "Price", money(t.price))}${metric("बांधकाम", "Upgrade", money(t.price / 2))}
- <div class="ladder">${[0, 1, 2, 3].map((l) => `<span>${l ? "स्तर " + l : "मूळ"}<small>${l ? "Level " + l : "Base"}</small><b>${money(t.price * 0.2 * 2 ** l)}</b></span>`).join("")}</div>
+ ${rentLadder(t)}
  </section>`,
    )
    .join("")}</div>

@@ -47,6 +47,24 @@ try {
           (process.env.SHOTS || "/tmp") + "/mt-" + size + "-" + name + ".png",
       });
     await snap("board");
+    // Taj Hotel is two tiles left of Start on the default board.
+    const board = await page.locator("#board").boundingBox();
+    await page.mouse.click(board.x + board.width * 0.676, board.y + board.height * 0.82);
+    const rents = page.locator("dialog > .ladder");
+    await rents.waitFor();
+    assert.equal(
+      (await page.locator("dialog > p").first().innerText()).replace(/\s+/g, " "),
+      "किंमत ₹1,200 Price",
+    );
+    assert.deepEqual(await rents.locator("b").allTextContents(), [
+      "₹240", "₹480", "₹960", "₹1,920",
+    ]);
+    assert.equal(await rents.locator("[aria-current] b").innerText(), "₹960");
+    assert(await rents.evaluate((row) => row.scrollWidth <= row.clientWidth));
+    await page.locator("dialog").screenshot({
+      path: (process.env.SHOTS || "/tmp") + "/mt-" + size + "-detail.png",
+    });
+    await page.keyboard.press("Escape");
     assert.equal(
       await page.locator(".name-tag").first().innerText(),
       "सिद्धांत",

@@ -40,7 +40,7 @@ import "@fontsource/mukta/800.css";
 import "@fontsource/outfit/600.css";
 import "@fontsource/outfit/800.css";
 import "./style.css";
-import { guide, portfolio } from "./handbook";
+import { guide, portfolio, rentLadder } from "./handbook";
 import {
   createElement,
   Users,
@@ -553,10 +553,8 @@ function details(n) {
     ? '<div class="stripe" style="background:' +
         t.color +
         '"></div>' +
-        para(
-          "किंमत " + money(t.price) + " · भाडे " + money(rent(n)),
-          "Price · Rent",
-        ) +
+        para("किंमत " + money(t.price), "Price") +
+        rentLadder(t, o == null || debt(s, n) ? null : rentLevel(s, n)) +
         para(
           o == null
             ? "विक्रीसाठी उपलब्ध"

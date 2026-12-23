@@ -365,3 +365,29 @@ dialog:has(.deed-section)>.wallet{margin:5px 0}
  dialog:has(.deed-section)>p:last-of-type{float:right}
  .deed-section{margin-top:9px;padding-top:10px}
 }
+dialog > .ladder {
+  padding: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+dialog > .ladder span {
+  padding: 5px 0;
+}
+dialog > .ladder b {
+  padding: 0;
+  margin-top: 3px;
+  font: 700 14px Outfit;
+}
+.ladder [aria-current="true"] {
+  border-radius: 8px;
+  background: #175ece;
+  color: white;
+}
+dialog > .ladder [aria-current="true"] :is(small, b) {
+  color: inherit;
+}
+@media (max-width: 360px) {
+  dialog > .ladder b {
+    font-size: 12px;
+  }
+}
