@@ -1029,6 +1029,9 @@ if (solo) {
     );
   roll.onclick = play;
   s = JSON.parse(localStorage.getItem("mum-v1"));
+  // Retired theme saves use the same tile indices, prices and ownership rules.
+  if (s?.edition?.cc === "WT" && s.edition.id !== worldMap.id)
+    s.edition = worldMap;
   if (!s) start();
   else {
     // Old offline games stopped at 20 before modes existed. Keep the score

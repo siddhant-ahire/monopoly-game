@@ -74,7 +74,6 @@ try {
   const ad = await page(1360);
   for (const [query, id, brand] of [
     ["board=world", "WT:world", "World Tycoon"],
-    ["board=anime", "WT:anime", "Anime All-Stars Tycoon"],
     ["city=London", "GB:2643743", "London Tycoon"],
     ["city=Tokyo&utm_source=ad", "JP:1850147", "Tokyo Tycoon"],
     ["country=China", "CN:CN.ALL", "China Tycoon"],
@@ -121,10 +120,6 @@ try {
   const p = await page(1360, true);
   for (const [name, id] of [
     ["World Map", "WT:world"],
-    ["Iron Crowns", "WT:crowns"],
-    ["Corsair Isles", "WT:tides"],
-    ["Ninja Clans", "WT:ninja"],
-    ["Anime All-Stars", "WT:anime"],
     ["Pune", "IN:1259229"],
     ["Beijing", "CN:1816670"],
     ["New York City", "US:5128581"],
@@ -169,6 +164,7 @@ try {
   await select(a, "World Map");
   await a.click(".world-picker");
   await a.waitForSelector('[data-board="WT:world"][aria-pressed="true"]');
+  assert.deepEqual(await a.locator('[data-board^="WT:"]').allTextContents(), ["World Map"]);
   await shot(a, "map-picker");
   await a.click(".world-dialog .share-board");
   assert.equal(await a.inputValue(".board-link textarea"), root + "/?board=world");

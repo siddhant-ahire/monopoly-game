@@ -95,7 +95,7 @@ const pool = [
 ];
 
 export function propertyArt(tiles, id) {
-  if (id?.startsWith("WT:") || id === "preview") return tiles.map(t => t.price ? t.model : null);
+  if (id === "WT:world" || id === "preview") return tiles.map(t => t.price ? t.model : null);
   const result = tiles.map(() => null);
   const used = new Set();
   function assign(index, key) {
@@ -159,81 +159,6 @@ export function miniature(g, kind, { box, cyl, ball, ring }) {
   const disc = (color, r, x, y, z) => {
     c(color, r, 0.045, x, y, z).rotation.x = Math.PI / 2;
   };
-  // Six palettes and six silhouettes per set, independent of dice randomness.
-  if (kind.includes("/")) {
-    const [theme, index] = kind.split("/");
-    const n = Number(index), style = Math.floor(n / 6);
-    const accent = [red, teal, plum, gold, blue, "#ec568e"][n % 6];
-    if (theme === "crowns") {
-      const wall = [stone, "#ffc38c", "#a0bfd6"][style % 3];
-      b(wall, .67, .36, .35, 0, .19);
-      door(0, .19);
-      for (const j of [-1, 0, 1]) {
-        const h = j ? .38 + .07 * ((style + j + 2) % 3) : .63 + .06 * (style % 2);
-        const x = j * .29, z = j ? .12 : -.08;
-        c(wall, .135, h, x, h / 2, z);
-        c(accent, .17, style >= 3 && j ? .08 : .25, x, h + .06, z, style >= 3 && j ? .17 : .01);
-        b(ink, .05, .11, .025, x, h - .11, z + .13);
-      }
-      if (style % 2) {
-        b(ink,.02,.25,.02,0,.88);
-        b(accent,.19,.12,.035,.09,.95);
-      }
-    } else if (theme === "tides") {
-      c(teal, .46, .06, 0, .03);
-      c("#ffda78", .4, .13, 0, .11, 0, .33);
-      const x = style % 2 ? -.2 : .2;
-      b(clay,.055,.42,.06,x,.36).rotation.z = -x;
-      for (let k = 0; k < 5; k++) {
-        const angle = k * Math.PI * .4;
-        const frond = dot(leaf, .1, x*1.2 + .115*Math.cos(angle), .57, .115*Math.sin(angle));
-        frond.scale.set(.18,.045,.073);
-        frond.rotation.y = -angle;
-      }
-      if (style < 2) {
-        b(white,.27,.23,.23,-x*.7,.28);
-        c(accent,.23,.2,-x*.7,.49,0,0);
-        b(ink,.08,.14,.04,-x*.7,.25,.12);
-      } else if (style < 4) {
-        c(white,.125,.45,-x*.7,.39,0,.08);
-        for (const y of [.32,.5,.65]) c(accent,.122,.08,-x*.7,y);
-        dot(gold,.074,-x*.7,.74);
-      } else {
-        b(clay,.038,.58,.04,-x*.75,.45);
-        b(accent,.25,.2,.05,-x*1.3,.64);
-        b(gold,.25,.15,.19,-x*.55,.24,.1);
-      }
-    } else {
-      const ninja = theme === "ninja";
-      const hair = ninja ? [ink, slate, "#552450"][style % 3] : accent;
-      const skin = ["#f9ba83","#b66c48","#ffdaa6","#e99a70"][(style+n)%4];
-      box(g, accent, .55,.26,.35,0,.12,0,.085);
-      box(g, hair,.68,.56,.47,0,.52,-.055,.12);
-      box(g, skin,.56,.43,.36,0,.43,.078,.115);
-      for (const j of sides) {
-        b(ink,.085,.12,.035,j*.129,.446,.261);
-        b(white,.033,.04,.012,j*.129,.474,.285);
-        b(hair,.103,.23,.16,j*.29,.57,.135);
-        if (style === 1 || style === 4) dot(hair,.13,j*.305,.74,-.055);
-        if (style === 2 || style === 5)
-          c(accent,.108,.28,j*.238,.824,0,.01).rotation.z = -j*.38;
-      }
-      if (ninja) {
-        box(g, accent,.596,.166,.155,0,.308,.212,.046);
-        b(accent,.64,.094,.07,0,.648,.231);
-        b(gold,.085,.085,.03,0,.652,.281).rotation.z = Math.PI/4;
-      } else {
-        b(clay,.085,.022,.02,0,.334,.263);
-        for (const j of [-1,0,1])
-          b(hair,.162,.19,.12,j*.161,.641,.219).rotation.z = .27 + j*.15;
-      }
-      if (style >= 3) {
-        dot(hair,.156,0,.862,-.08);
-        b(gold,.231,.05,.21,0,.797,-.06);
-      }
-    }
-    return true;
-  }
   switch (kind) {
     case "clock":
       b("#d5953d", 0.34, 0.64, 0.29, 0, 0.32);

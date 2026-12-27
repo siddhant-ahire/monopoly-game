@@ -318,12 +318,10 @@ for (let j = -6; j <= 6; j++) {
 }
 box(harbour, "#ffda91", 6.85, 0.24, 1.1, 0, 0.04, -2.98, 0.12);
 box(harbour, "#c48451", 6.75, 0.095, 1.13, 0, 0.07, -2.98);
-const monuments = group(harbour), palms = group(harbour);
+const monuments = group(harbour);
 function skyline() {
   monuments.clear();
   const id = edition?.id || "";
-  const themed = edition?.cc === "WT" && id !== "WT:world";
-  palms.visible = !themed;
   const seed = [...id].reduce((n,c)=>n+c.charCodeAt(0),0);
   const local = !!id && id !== "IN:1275339";
   sea.material.color.set(local ? ["#ffd4f0","#cce3ff","#b5ffd9","#ffdfb8","#c7cbff"][seed%5] : "#ffffff");
@@ -337,12 +335,6 @@ function skyline() {
   if (local) {
     type = x === 0 ? place?.[2] || "tower" : ["house","tower","park","tower","fort"][(seed+Math.round((x+3)*3))%5];
     if (id === "preview" || id === "WT:world") type = x === 0 ? "lattice" : x < 0 ? "palace" : x < 2 ? "spire" : "tower";
-    if (themed) {
-      if (x > 2) continue;
-      type = edition.places[x === 0 ? 0 : x < 0 ? 7 : 14][2];
-      x = Math.sign(x) * 1.92;
-      s = x === 0 ? 1.46 : 1.22;
-    }
     if (id === "GB:2643743") {
       type = x === 0 ? "clock" : x < 0 ? "wheel" : x < 2 ? "bridge" : "tower";
       if (x === 0) s = 1.54;
@@ -358,13 +350,13 @@ function skyline() {
   g.position.set(x, 0.16, -2.42);
   if (type === "lattice" || type === "spire") s *= 0.70;
   g.scale.set(s, s * 1.24, s);
-  g.rotation.x = /^(anime|ninja)\//.test(type) ? -1.02 : -0.38;
+  g.rotation.x = -0.38;
   g.rotation.y = x * -0.07;
 }
 }
 skyline();
 for (let x of [-3.08, -1.03, 1, 2.01, 3.05]) {
-  let g = group(palms, x, 0.16, -2.56);
+  let g = group(harbour, x, 0.16, -2.56);
   palm(g, 0, 0, 1.5);
 }
 for (let [x, z] of [
@@ -391,8 +383,7 @@ for (let [x, z] of [
 
 // Fit the projected silhouette above both lines of text, including tall spires.
 function fitMiniature(root, key) {
-  const portrait = /^(anime|ninja)\//.test(key);
-  root.rotation.set(portrait ? -1.04 : key === "stadium" ? 0 : -0.38, portrait ? -.08 : -.24, 0);
+  root.rotation.set(key === "stadium" ? 0 : -0.38, -0.24, 0);
   const bounds = new T.Box2();
   const point = new T.Vector3(), projected = new T.Vector2();
   function measure(node, transform) {

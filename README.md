@@ -2,7 +2,7 @@
 
 ## World boards
 
-Choose **Change board** when creating a room or starting a new solo game. Select World Map for cities around the globe, choose an original themed board, or pick a country and region with an optional city. World Map and the four themed boards use English and USD. Use Share URL or open `/?board=world`, `/?board=crowns`, `/?board=tides`, `/?board=ninja` or `/?board=anime`. [Board coverage, data sources, language fallbacks and regeneration](world/README.md).
+Choose **Change board** when creating a room or starting a new solo game. Select World Map for cities around the globe, or pick a country and region with an optional city. World Map uses English and USD. Use Share URL or open `/?board=world`. [Board coverage, data sources, language fallbacks and regeneration](world/README.md).
 
 ## Local play
 

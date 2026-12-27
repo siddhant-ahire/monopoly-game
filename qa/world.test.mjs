@@ -103,21 +103,22 @@ test("Ad links resolve exact country, state and city combinations", () => {
     assert.equal(find(query), null, query);
 });
 
-test("Special boards · 36 unique models and names, stable share links and economy", () => {
-  for (const key of ["world", "crowns", "tides", "ninja", "anime"]) {
-    const edition = editionFor("WT:" + key);
-    assert.equal(edition.places.length, 36);
-    const url = new URL(boardLink("https://example.org/?solo", edition));
-    assert.equal(url.search, "?board=" + key);
-    assert.deepEqual(resolveBoard(url.searchParams), edition);
-    for (const size of sizes) {
-      const tiles = boardFor({ edition, size });
-      const economy = row => row.map(t => [t.type, t.price, t.group]);
-      assert.deepEqual(economy(tiles), economy(boardFor({ size })));
-      const count = 4 * (size - 3);
-      assert.equal(new Set(tiles.filter(t=>t.price).map(t=>t.en)).size, count);
-      assert.equal(new Set(propertyArt(tiles, edition.id).filter(Boolean)).size, count);
-    }
+test("World Map · 36 unique models and names, stable share links and economy", () => {
+  for (const retired of ["crowns", "tides", "ninja", "anime"])
+    assert.equal(resolveBoard(new URLSearchParams({board: retired})), null);
+  const key = "world";
+  const edition = editionFor("WT:" + key);
+  assert.equal(edition.places.length, 36);
+  const url = new URL(boardLink("https://example.org/?solo", edition));
+  assert.equal(url.search, "?board=" + key);
+  assert.deepEqual(resolveBoard(url.searchParams), edition);
+  for (const size of sizes) {
+    const tiles = boardFor({ edition, size });
+    const economy = row => row.map(t => [t.type, t.price, t.group]);
+    assert.deepEqual(economy(tiles), economy(boardFor({ size })));
+    const count = 4 * (size - 3);
+    assert.equal(new Set(tiles.filter(t=>t.price).map(t=>t.en)).size, count);
+    assert.equal(new Set(propertyArt(tiles, edition.id).filter(Boolean)).size, count);
   }
   for (const q of ["board=unknown","board=world&country=IN","board=ninja&board=anime"])
     assert.equal(resolveBoard(new URLSearchParams(q)), null);

@@ -1,6 +1,6 @@
-import { specialBoards, specialBoard, worldMap } from "./special-boards.js";
+import { worldMap } from "./special-boards.js";
 import { boardLink } from "./board-link.js";
-import { Globe2, Castle, Sailboat, Swords, Sparkles, ChevronRight, Share2, Copy, X, createElement } from "lucide";
+import { Globe2, ChevronRight, Share2, Copy, X, createElement } from "lucide";
 import { symbol, word } from "./languages.js";
 import "./world.css";
 
@@ -131,7 +131,7 @@ function choose(initial, apply) {
   dialog.className = "world-dialog";
   dialog.innerHTML = `<form method="dialog">
     <header><div>Choose a board<small>195 countries</small></div><button aria-label="Close" type="button">×</button></header>
-    <div class="special-boards"></div>
+    <button type="button" class="world-map" data-board="${worldMap.id}">${createElement(Globe2).outerHTML}World Map</button>
     <div class="world-chips"></div>
     <label>Country<select id="world-country"></select></label>
     <label>Search<input type="search" placeholder="Region or city" autocomplete="off"></label>
@@ -151,7 +151,7 @@ function choose(initial, apply) {
     submit = $(".world-apply"),
     share = $(".share-board");
   share.onclick = () => {
-    if (specialBoard(current)) return shareBoard(specialBoard(current), []);
+    if (current === worldMap.id) return shareBoard(worldMap, []);
     const item = list.find(row => row[0] === (city.value || region.value));
     if (item) shareBoard({id: current, cc: country.value, parent: item[1], name: item[2]}, list);
   };
@@ -165,7 +165,7 @@ function choose(initial, apply) {
   function highlight(id) {
     for (const chip of dialog.querySelectorAll("[data-board]"))
       chip.setAttribute("aria-pressed", String(chip.dataset.board === id));
-    dialog.classList.toggle("special-selected", !!specialBoard(id));
+    dialog.classList.toggle("special-selected", id === worldMap.id);
   }
   function status(msg) {
     share.disabled = submit.disabled = true;
@@ -255,15 +255,13 @@ function choose(initial, apply) {
     }
   }
   function jump(key) {
-    const board = specialBoard(key);
-    if (board) {
+    if (key === worldMap.id) {
       ++version;
       current = key;
       country.value = "";
       list = [];
       highlight(key);
-      summary.textContent = (board === worldMap ? "World Map" : board.name) +
-        " · " + board.places.length + " " + board.unit + " · English · USD";
+      summary.textContent = "World Map · " + worldMap.places.length + " cities · English · USD";
       share.disabled = submit.disabled = false;
       return;
     }
@@ -282,7 +280,7 @@ function choose(initial, apply) {
       key = current;
     status("Loading…");
     try {
-      const edition = key === mumbai ? null : specialBoard(key) ?? await get(key);
+      const edition = key === mumbai ? null : key === worldMap.id ? worldMap : await get(key);
       if (dialog.open && current === key && request === version) {
         apply(edition, list);
         dialog.close();
@@ -292,17 +290,8 @@ function choose(initial, apply) {
     }
   };
   status("Loading…");
-  specialBoards.forEach((board, i) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.dataset.board = board.id;
-    const icon = createElement([Globe2, Castle, Sailboat, Swords, Sparkles][i]);
-    icon.setAttribute("aria-hidden", "true");
-    chip.append(icon, board === worldMap ? "World Map" : board.name);
-    chip.onclick = () => jump(board.id);
-    $(".special-boards").append(chip);
-  });
-  if (specialBoard(initial?.id)) jump(initial.id);
+  $(".world-map").onclick = () => jump(worldMap.id);
+  if (initial?.id === worldMap.id) jump(initial.id);
   get("")
     .then((items) => {
       country.replaceChildren(
@@ -318,7 +307,7 @@ function choose(initial, apply) {
         $(".world-chips").append(chip);
       }
       country.options[0].disabled = true;
-      if (!specialBoard(current)) jump(initial?.id || mumbai);
+      if (current !== worldMap.id) jump(initial?.id || mumbai);
     })
-    .catch(() => { if (!specialBoard(current)) failed(); });
+    .catch(() => { if (current !== worldMap.id) failed(); });
 }

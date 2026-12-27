@@ -1,4 +1,4 @@
-import { specialBoard } from "./special-boards.js";
+import { worldMap } from "./special-boards.js";
 // Immutable country packs are loaded only on demand. Never use client-supplied
 // prices, place lists or language strings for a room.
 import { readFileSync } from "node:fs";
@@ -37,7 +37,7 @@ export function editionFor(id) {
   if (typeof id !== "string" || !/^[A-Z]{2}:[a-zA-Z0-9.]{1,18}$/.test(id))
     return null;
   const [cc, key] = id.split(":");
-  if (cc === "WT") return specialBoard(id) ?? null;
+  if (cc === "WT") return id === worldMap.id ? worldMap : null;
   const data = catalogue(cc)?.data;
   if (!data || !Object.hasOwn(data, key)) return null;
   const [parent, name, native, lang, places] = data[key];
