@@ -1,3 +1,4 @@
+import { eventCard, destinationPicker } from "./event-card";
 import { worldMap } from "./special-boards.js";
 import { word, symbol } from "./languages.js";
 import { pickerHTML, setupWorld, landingBoard } from "./world-picker.js";
@@ -11,7 +12,7 @@ import {
   readBudgets,
   boardPicker,
   upgradeBuyer,
-  offerDialog,
+  offerDialog, propertyVoucherDialog,
   confirmDeal,
   sellDialog,
   rescueDialog,
@@ -31,7 +32,7 @@ import {
   rentFor,
   completeSet,
   holdings,
-  cashOut,
+  cashOut, redeemPropertyVoucher,
   exchange,
   tradeText,
   propertyValue,
@@ -62,6 +63,9 @@ import {
   Dices,
   Dice5,
   History,
+  Ticket,
+  Wallet,
+  ChartNoAxesCombined,
   Building2,
   X,
   Bot,
@@ -71,7 +75,7 @@ import {
   tiles,
   people,
   money,
-  decks,
+  decks, cardTrip, cardAmount, awardCard, spendSkipRoll, voucherRent, useVoucher,
   transactLoan,
   loanLog,
   debt,
@@ -337,9 +341,9 @@ function start(
   save();
 }
 function wallet(cash) {
+  if (cash <= 0) return "";
   let rest = cash;
   return (
-    para("रोख रक्कम " + money(cash), "Cash balance") +
     '<div class="wallet">' +
     [500, 200, 100, 50, 20, 10, 5, 2, 1]
       .map((v, i) => {
@@ -369,8 +373,41 @@ function wallet(cash) {
     "</div>"
   );
 }
+function playerProfile(i) {
+  const player = s.players[i];
+  const perks = [
+    [player.skipVouchers, "चाल वगळण्याचे कूपन", "Skip Roll vouchers"],
+    [player.upgradeVouchers, "मोफत स्तरवाढ", "Free upgrade vouchers"],
+    [player.swapVouchers, "कार्ड अदलाबदल", "Card swap vouchers"],
+    [player.vouchers, "५०% भाडे कूपन", "50% rent vouchers"],
+  ].filter(([count]) => count).map(([count, mr, en]) =>
+    bi(mr + " × " + count, en + " × " + count)
+  );
+  player.passes?.forEach((count, j) => {
+    if (count && !s.players[j].out)
+      perks.push(bi(names[j][0] + " · भाडेमाफी पास " + count, count + " rent passes from " + names[j][1]));
+  });
+  return `<div class="profile-body" tabindex="0">
+    <div class="profile-totals">
+      <div>${icon(Wallet)}${bi("रोख रक्कम", "Cash balance")}<strong>${money(player.cash)}</strong></div>
+      <div>${icon(ChartNoAxesCombined)}${bi("एकूण संपत्ती", "Net worth")}<strong>${money(net(i))}</strong></div>
+    </div>
+    ${wallet(player.cash)}
+    ${perks.length ? `<section class="profile-perks">
+      <h3>${icon(Ticket)}${bi("कूपन आणि पास", "Vouchers & passes")}</h3>
+      <div>${perks.join("")}</div>
+    </section>` : ""}
+    ${portfolio(owned(i), s, i)}
+  </div>`;
+}
+
 async function localAction(action, assets) {
-  if (action === "cashOut") {
+  if (action === "skipRoll") return play(true);
+  if (action === "freeUpgrade" || action === "swap") {
+    const entry = redeemPropertyVoucher(s, action, assets, names.map(pair => pair[1]));
+    if (!entry) return;
+    log(...entry);
+  } else if (action === "cashOut") {
     const credit = cashOut(s, assets);
     if (credit) log(...saleLog(assets, credit, ...names[s.turn], tiles));
   } else if (action === "offer") {
@@ -440,6 +477,8 @@ function render(
       (holdings(s, s.turn).length || holdings(s, j).length),
   );
   const controls = bankAction && s.players.length > 1 && (canTrade || canSell);
+  const {upgradeVouchers = 0, swapVouchers = 0, skipVouchers = 0} = s.players[s.turn];
+  const coupons = bankAction && (upgradeVouchers || swapVouchers || skipVouchers);
   $("#players").innerHTML =
     "<h3>" +
     icon(Users) +
@@ -455,6 +494,11 @@ function render(
         : "Classic · " + s.round,
     ) +
     "</b></h3>" +
+    (coupons ? `<div class="finance-bar voucher-bar">
+      ${skipVouchers ? '<button data-coupon="skipRoll">' + bi("चाल वगळा × " + skipVouchers, "Skip Roll × " + skipVouchers) + "</button>" : ""}
+      ${upgradeVouchers ? '<button data-coupon="freeUpgrade">' + bi("मोफत स्तरवाढ × " + upgradeVouchers, "Free upgrade × " + upgradeVouchers) + "</button>" : ""}
+      ${swapVouchers ? '<button data-coupon="swap">' + bi("अदलाबदल × " + swapVouchers, "Swap cards × " + swapVouchers) + "</button>" : ""}
+    </div>` : "") +
     (controls
       ? `<div class="finance-bar">
       ${canTrade ? '<button id="make-trade">' + bi("व्यवहार", "Trade") + "</button>" : ""}
@@ -485,7 +529,24 @@ function render(
           "</small></strong></button>",
       )
       .join("");
-  if (controls) $("#players").scrollTop = 0;
+  if (controls || coupons) $("#players").scrollTop = 0;
+  for (const button of document.querySelectorAll("[data-coupon]")) {
+    button.onclick = async () => {
+      const action = button.dataset.coupon;
+      if (action === "skipRoll") {
+        const yes = await choose(
+          bi("चाल वगळायची?", "Skip this roll?"),
+          para("एक कूपन वापरा. तुमची जागा बदलणार नाही आणि पुढचा खेळाडू खेळेल.",
+            "Spend one voucher to stay here and pass the turn to the next player."),
+          bi("चाल वगळा", "Skip Roll"), bi("रद्द करा", "Cancel"),
+        );
+        if (yes) await bankAction(action);
+        return;
+      }
+      const selection = await propertyVoucherDialog(s, action, names.map(pair => pair[1]));
+      if (selection) bankAction(action, selection);
+    };
+  }
   notices.update(s, solo && s.humans === 1 ? 0 : seat);
   if ($("#make-trade"))
     $("#make-trade").onclick = async () => {
@@ -513,16 +574,7 @@ function render(
         if (!busy)
           modal(
             avatar(i) + bi(...names[i]),
-            wallet(s.players[i].cash) +
-              para(
-                "एकूण संपत्ती " + money(net(i)),
-                "Net worth " + money(net(i)),
-              ) +
-              (s.players[i].passes ?? []).map((count, j) =>
-                count && !s.players[j].out
-                  ? para(names[j][0] + " · भाडेमाफी पास " + count, count + " rent passes from " + names[j][1])
-                  : "").join("") +
-              portfolio(owned(i), s, i),
+            playerProfile(i),
           );
       }),
   );
@@ -602,18 +654,27 @@ function details(n) {
         );
 }
 function deckInfo(i) {
-  return decks[i]
-    .map(([m, e, v]) =>
-      para(m + " " + (v > 0 ? "+" : "−") + money(Math.abs(v)), e),
-    )
-    .join("");
+  const items = decks[i].map(([m, e, v]) =>
+    `<li>${bi((m + " " + cardAmount(v)).trim(), e)}</li>`,
+  );
+  return `<ol class="deck-list">${items.join("")}</ol>`;
 }
 interact((n) => {
+  const picker = document.querySelector("#destination");
+  if (picker && !dialog.open) {
+    if (Number.isInteger(n) && n !== s.players[s.turn].pos) {
+      picker.value = String(n);
+      picker.onchange();
+      picker.scrollIntoView({ block: "nearest" });
+    }
+    return;
+  }
   if (busy || dialog.open || !s?.players.length) return;
-  if (n === "roll") roll.click();
-  else if (n === "deck")
-    modal(bi("लकी ड्रॉ व मिस्ट्री बॉक्स", "Lucky Draw & Mystery Box"), deckInfo(0) + deckInfo(1));
-  else modal(bi(tiles[n].mr, tiles[n].en), details(n));
+  if (n === "roll") return roll.click();
+  // The centre stacks and their matching perimeter tiles share one preview.
+  const index = typeof n === "string" ? tiles.findIndex(t => t.type === n) : n;
+  const tile = tiles[index];
+  if (tile) modal(bi(tile.mr, tile.en), details(index));
 });
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const choose = (title, html, yes, no) =>
@@ -640,8 +701,11 @@ async function settleRent(i, o, n) {
     <div>${avatar(i)}${bi(fromMr, fromEn)}<span class="transfer">→</span>${avatar(o)}${bi(toMr, toEn)}</div>
   </section>`;
   const pay = bi(`${toMr} ला ${fee} द्या`, `Pay ${fee} to ${toEn}`);
+  const count = passesFor(s, i, o), half = voucherRent(s);
   const balance =
-    remaining < 0
+    half && remaining < 0
+      ? para("पूर्ण भाड्यानंतर शिल्लक " + money(remaining), "Balance at full rent " + money(remaining))
+      : remaining < 0
       ? '<div class="rent-warning">' +
         (owned(i).length
           ? para(
@@ -661,16 +725,23 @@ async function settleRent(i, o, n) {
           "भाडे भरल्यानंतर शिल्लक " + money(remaining),
           "Balance after payment",
         );
-  const count = passesFor(s, i, o);
   async function decide(declined = false) {
     const action = await new Promise((resolve) =>
       modal(
         declined
           ? bi("विनंती नाकारली", "Request declined")
           : bi("भाडे देय आहे", "Rent due"),
-        receipt + balance,
+        receipt + balance + (half
+          ? para("कूपन वापरल्यानंतर शिल्लक " + money(tenant.cash - half),
+              "Balance with voucher " + money(tenant.cash - half))
+          : ""),
         [
           [pay, () => resolve("pay")],
+          ...(half ? [[
+            '<span class="voucher">' + bi("५०% कूपन वापरा · " + money(half) + " द्या",
+              "Use 50% voucher · Pay " + money(half) + " · " + tenant.vouchers + " left") + "</span>",
+            () => resolve("useVoucher"),
+          ]] : []),
           ...(count
             ? [
                 [
@@ -716,7 +787,7 @@ async function settleRent(i, o, n) {
     );
     return;
   }
-  const choice = human ? await decide() : remaining < 2000 ? "ask" : "pay";
+  let choice = human ? await decide() : remaining < 2000 ? "ask" : half ? "useVoucher" : "pay";
   if (choice === "pass") return;
   if (choice === "ask") {
     log(
@@ -755,7 +826,13 @@ async function settleRent(i, o, n) {
       return;
     }
     log(`${toMr} ने विनंती नाकारली`, `${toEn} declined ${fromEn}’s request`, o);
-    if (human && (await decide(true)) === "pass") return;
+    choice = human ? await decide(true) : half ? "useVoucher" : "pay";
+    if (choice === "pass") return;
+  }
+  if (choice === "useVoucher") {
+    const entry = useVoucher(s, names.map(pair => pair[1]));
+    if (entry) log(...entry);
+    return;
   }
   tenant.cash -= amount;
   owner.cash += amount;
@@ -768,11 +845,11 @@ async function settleRent(i, o, n) {
 async function turn() {
   let i = s.turn,
     p = s.players[i],
-    human = i < s.humans,
     [m, e] = names[i];
   const resumingPurchase = s.pendingPurchase;
   delete s.pendingPurchase;
   if (s.rescue) return finishTurn(true);
+  if (s.pendingDestination) return travelChoice(s.pendingDestination);
   if (!resumingPurchase) {
     const {
       dice,
@@ -787,20 +864,54 @@ async function turn() {
       m + (dice.length === 1 ? " · फासा " : " · फासे ") + sum,
       e + " rolled " + sum,
     );
-    for (let j = 0; j < sum; j++) {
-      p.pos = (p.pos + 1) % tiles.length;
-      await walk(i, p.pos, s.players, j === sum - 1);
-      const current = tiles[p.pos];
-      document
-        .querySelectorAll(".player")
-        [i].querySelector(".location").innerHTML = bi(current.mr, current.en);
-      tone(420 + j * 36, 0.07);
-      if (!p.pos) {
-        p.cash += 2000;
-        log(m + " · +₹2,000", e + " passed Start");
-      }
+    await walkSteps(i, p.pos, sum, true);
+  }
+  return resolveLanding(resumingPurchase);
+}
+
+async function walkSteps(i, from, steps, local = false) {
+  const p = s.players[i];
+  for (let j = 1; j <= Math.abs(steps); j++) {
+    p.pos = (from + j * Math.sign(steps) + tiles.length) % tiles.length;
+    await walk(i, p.pos, s.players, j === Math.abs(steps));
+    const current = tiles[p.pos];
+    document.querySelectorAll(".player")[i].querySelector(".location").innerHTML =
+      bi(current.mr, current.en);
+    tone(420 + (j - 1) * 36, 0.07);
+    if (local && steps > 0 && !p.pos) {
+      p.cash += 2000;
+      log(names[i][0] + " · +" + money(2000), names[i][1] + " passed Start");
     }
   }
+}
+
+async function travelChoice(card) {
+  const i = s.turn, p = s.players[i];
+  let destination = 0;
+  if (i < s.humans) {
+    s.pendingDestination = card;
+    save();
+    const panel = document.createElement("section");
+    panel.className = "panel travel-choice";
+    panel.innerHTML = bi(tiles[p.pos].mr, tiles[p.pos].en) + eventCard(s, card);
+    roll.hidden = true;
+    roll.before(panel);
+    destination = await new Promise(resolve => destinationPicker(panel, s, resolve));
+    panel.remove();
+    roll.hidden = false;
+    delete s.pendingDestination;
+  }
+  const trip = cardTrip(s, card, destination);
+  p.pos = trip.to;
+  if (trip.start) {
+    p.cash += 2000;
+    log(names[i][0] + " · +" + money(2000), names[i][1] + " reached Start");
+  }
+  return resolveLanding();
+}
+
+async function resolveLanding(resumingPurchase = false) {
+  const i = s.turn, p = s.players[i], human = i < s.humans, [m, e] = names[i];
   let n = p.pos,
     t = tiles[n],
     o = s.owners[n],
@@ -888,15 +999,24 @@ async function turn() {
     p.cash -= 500;
     log(m + " · तुरुंग −₹500", e + " went to jail");
   } else if (["chance", "chest"].includes(t.type)) {
-    let [a, b, v] = decks[+(t.type === "chest")][Math.floor(Math.random() * 4)],
-      amount = (v > 0 ? "+" : "−") + money(Math.abs(v));
-    p.cash += v;
-    log(a + " " + amount, e + " · " + b);
+    const deck = decks[+(t.type === "chest")];
+    const card = deck[Math.floor(Math.random() * deck.length)];
+    const [a, b, v] = card;
+    const amount = cardAmount(v);
+    const trip = cardTrip(s, card);
+    awardCard(p, card);
+    log((a + " " + amount).trim(), (e + " · " + b + " " + amount).trim());
+    if (card[3] === "choose") return travelChoice(card);
     if (human)
-      await choose(title, para(a + " " + amount, b), bi("ठीक आहे", "Continue"));
+      await choose(title, eventCard(s, card), bi("ठीक आहे", "Continue"));
+    if (trip) {
+      if (trip.steps) await walkSteps(i, n, trip.steps, true);
+      else p.pos = trip.to;
+      return resolveLanding();
+    }
   }
   await finishTurn(
-    (t.type === "police" ||
+    (t.type === "police" || t.type === "jail" ||
       t.type === "chance" ||
       t.type === "chest" ||
       (o != null && o !== i && !debt(s, n))) &&
@@ -1008,14 +1128,18 @@ function results() {
       : [],
   );
 }
-async function play() {
+async function play(skipRoll = false) {
   if (busy) return;
   if (s.over) return results();
+  const skipped = skipRoll && spendSkipRoll(s, ...names[s.turn]);
+  if (skipRoll && !skipped) return;
   busy = true;
   if (s.rescue) render();
-  do {
-    await turn();
-  } while (!s.over && s.turn >= s.humans && humanLeft());
+  if (skipped) {
+    log(...skipped);
+    await finishTurn();
+  } else await turn();
+  while (!s.over && s.turn >= s.humans && humanLeft()) await turn();
   busy = false;
   render();
   if (s.over) results();
@@ -1027,7 +1151,7 @@ if (solo) {
       "beforeend",
       '<a class="back-live" href="/">ऑनलाइन · Online</a>',
     );
-  roll.onclick = play;
+  roll.onclick = () => play();
   s = JSON.parse(localStorage.getItem("mum-v1"));
   // Retired theme saves use the same tile indices, prices and ownership rules.
   if (s?.edition?.cc === "WT" && s.edition.id !== worldMap.id)
@@ -1041,7 +1165,7 @@ if (solo) {
     render();
     if (
       !s.over &&
-      (s.rescue || s.pendingPurchase || (s.turn >= s.humans && humanLeft()))
+      (s.rescue || s.pendingPurchase || s.pendingDestination || (s.turn >= s.humans && humanLeft()))
     )
       play();
   }
@@ -1064,23 +1188,11 @@ if (solo) {
       render(bankAction, connected, seat);
       document.querySelectorAll(".player")[seat].classList.add("self");
     },
-    async motion({ dice, i, from }) {
+    async motion({ dice, i, from, steps }) {
       busy = true;
       try {
-        const steps = diceTotal(dice);
-        await toss(dice);
-        for (let j = 1; j <= steps; j++) {
-          const pos = (from + j) % tiles.length;
-          s.players[i].pos = pos;
-          await walk(i, pos, s.players, j === steps);
-          tone(420 + j * 36, 0.07);
-          document
-            .querySelectorAll(".player")
-            [i].querySelector(".location").innerHTML = bi(
-            tiles[pos].mr,
-            tiles[pos].en,
-          );
-        }
+        if (dice) await toss(dice);
+        await walkSteps(i, from, dice ? diceTotal(dice) : steps);
       } finally {
         busy = false;
       }

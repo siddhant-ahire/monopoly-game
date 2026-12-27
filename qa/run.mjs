@@ -46,6 +46,7 @@ const env = {
   TEST_RESCUE: "",
   TEST_PILOT: "",
   TEST_PASSES: "",
+  TEST_COUPONS: "",
   TEST_TREASURE: "",
   TEST_WEBKIT: "",
 };
@@ -102,6 +103,7 @@ try {
       { TEST_PILOT: "1" },
     );
     await run("Board sizes, levels, trading, bonus and rescue", "updates.test");
+    await run("Online · upgrade and swap vouchers", "bank-online.test", { TEST_COUPONS: "1" });
     await run("Online · upgrade and rent passes", "bank-online.test", { TEST_PASSES: "1" });
     await run("Online · rescue by trade and mortgage", "bank-online.test", {
       TEST_RESCUE: "1",

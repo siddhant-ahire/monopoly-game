@@ -21,14 +21,14 @@
   }
 }
 dialog:has(.guide),
-dialog:has(.deed-section) {
+dialog:has(.profile-body) {
   width: min(820px, 95vw);
   padding: 24px;
   max-height: 91dvh;
   overscroll-behavior: contain;
 }
 dialog:has(.guide) h2,
-dialog:has(.deed-section) h2 {
+dialog:has(.profile-body) h2 {
   font-size: 24px;
   padding-right: 35px;
   overflow-wrap: anywhere;
@@ -249,7 +249,7 @@ dialog:has(.guide) h2 svg {
 }
 @media (max-width: 620px) {
   dialog:has(.guide),
-  dialog:has(.deed-section) {
+  dialog:has(.profile-body) {
     padding: 16px 12px;
   }
   .deeds {
@@ -354,16 +354,84 @@ dialog:has(.guide) h2 svg {
     display: none;
   }
 }
-dialog:has(.deed-section)>.close{position:sticky;float:right;top:0;right:0;z-index:1}
-dialog:has(.deed-section)>p{display:inline-block;margin:4px 0 6px}
-dialog:has(.deed-section)>.wallet{margin:5px 0}
-.deeds .deed>div:not(.deed-art,.ladder){padding:4px 0}
-.deed-art{padding:8px}
-.deed h4{padding-bottom:6px;margin-bottom:3px}
-@media(min-width:621px){
- dialog:has(.deed-section)>.wallet{display:inline-flex;vertical-align:middle;margin:0 18px}
- dialog:has(.deed-section)>p:last-of-type{float:right}
- .deed-section{margin-top:9px;padding-top:10px}
+dialog[open]:has(.profile-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+dialog:has(.profile-body) > footer { display: none; }
+dialog:has(.profile-body) h2 {
+  flex-shrink: 0;
+  line-height: 1.25;
+  padding-right: 46px;
+}
+.profile-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  padding: 2px 5px 10px 1px;
+}
+.profile-totals,
+.profile-perks > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.profile-totals > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  background: #edf5ff;
+  color: #164e95;
+}
+.profile-totals > div + div {
+  color: #10604f;
+  background: #e7f8f1;
+}
+.profile-totals strong {
+  grid-column: 1 / -1;
+  font: 800 26px/1.2 Outfit, sans-serif;
+}
+.profile-body small { line-height: 1.35; margin-top: 2px; }
+.profile-body .wallet {
+  margin: 16px 0 2px;
+  gap: 12px 20px;
+  align-items: center;
+}
+.profile-perks {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #d7e6f6;
+}
+.profile-body h3 { font-size: 20px; margin-bottom: 14px; }
+.profile-perks > div > span {
+  background: #fff5e2;
+  border-radius: 12px;
+  color: #80460e;
+  padding: 12px 15px;
+}
+.profile-perks > div > span:only-child { grid-column: 1 / -1; }
+.profile-body .deed > div:not(.deed-art) {
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+.profile-body .deed b { margin-left: auto; }
+@media (max-width: 620px) {
+  .profile-totals { gap: 8px; }
+  .profile-totals > div { padding: 12px; grid-template-columns: 1fr; }
+  .profile-totals svg { display: none; }
+  .profile-totals strong { font-size: 21px; }
+  .profile-perks > div { grid-template-columns: 1fr; }
+  .profile-body .wallet { gap: 12px; }
+  .profile-body .wallet b { padding: 7px 11px; }
+}
+@media (max-width: 360px) {
+  .profile-totals, .profile-body .deeds { grid-template-columns: 1fr; }
 }
 dialog > .ladder {
   padding: 4px;

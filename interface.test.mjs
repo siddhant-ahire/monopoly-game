@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { decks } from "./data.js";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
   channel: "chrome",
@@ -31,6 +32,11 @@ try {
     state.owners[23] = 2;
     state.owners[29] = 3;
     state.levels[2] = 2;
+    Object.assign(state.players[0], {
+      cash: 14998, vouchers: 2, upgradeVouchers: 1, swapVouchers: 3,
+      passes: [0, 4, 2, 1],
+    });
+    state.players[1].nickname = "AveryLongName123";
     localStorage["mum-v1"] = JSON.stringify(state);
   });
   await page.reload();
@@ -49,6 +55,20 @@ try {
     await snap("board");
     // Taj Hotel is two tiles left of Start on the default board.
     const board = await page.locator("#board").boundingBox();
+    // The two centre stacks and the two kinds of perimeter tile.
+    for (const [x, y, deck] of [
+      [0.303, 0.62, 0], [0.697, 0.62, 1],
+      [0.588, 0.82, 0], [0.147, 0.58, 1],
+    ]) {
+      await page.mouse.click(board.x + board.width * x, board.y + board.height * y);
+      const list = page.locator("dialog[open] .deck-list");
+      await list.waitFor();
+      assert.equal(await page.innerText("dialog h2 small"), deck ? "Mystery Box" : "Lucky Draw");
+      assert.equal(await list.locator("li").count(), 7);
+      assert.deepEqual(await list.locator("li small").allTextContents(), decks[deck].map(c => c[1]));
+      if (y === 0.62) await snap(deck ? "mystery-box" : "lucky-draw");
+      await page.keyboard.press("Escape");
+    }
     await page.mouse.click(board.x + board.width * 0.676, board.y + board.height * 0.82);
     const rents = page.locator("dialog > .ladder");
     await rents.waitFor();
@@ -79,7 +99,20 @@ try {
     assert.equal(cards[0].top, cards[1].top);
     assert(cards[0].right <= cards[1].left);
     assert(cards.every((c) => c.left >= 0 && c.right <= width));
+    const profile = page.locator(".profile-body");
+    assert.equal(await profile.locator(".profile-perks > div > span").count(), 6);
+    const layout = await profile.evaluate(el => {
+      const rows = [...el.children].map(c => c.getBoundingClientRect());
+      return el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth &&
+        rows.every((row, i) => !i || row.top >= rows[i - 1].bottom);
+    });
+    assert(layout, "Profile sections must stack without overlap and scroll vertically");
+    const close = page.locator("dialog[open] .close");
+    const top = (await close.boundingBox()).y;
     await snap("cards");
+    await profile.evaluate(el => el.scrollTop = el.scrollHeight);
+    assert.equal((await close.boundingBox()).y, top);
+    await page.locator(".deed").last().waitFor();
     await page.keyboard.press("Escape");
     await page.click("#guide-button");
     await snap("rules");
@@ -93,6 +126,29 @@ try {
     await page.click('[data-page="2"]');
     await snap("special");
     await page.keyboard.press("Escape");
+  }
+  // Reproduce the single voucher and Churchgate portfolio from the report.
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage["mum-v1"]);
+    Object.assign(state.players[0], {
+      nickname: "siddhant", cash: 14640, vouchers: 0, upgradeVouchers: 1,
+      swapVouchers: 0, passes: [],
+    });
+    state.owners.fill(null);
+    state.owners[5] = 0;
+    localStorage["mum-v1"] = JSON.stringify(state);
+  });
+  await page.reload();
+  for (const width of [1370, 390, 320]) {
+    await page.setViewportSize({ width, height: 753 });
+    await page.locator(".player").first().click();
+    const modal = page.locator("dialog[open]");
+    const voucher = await modal.locator(".profile-perks").boundingBox();
+    const deeds = await modal.locator(".deed-section").boundingBox();
+    assert(voucher.y + voucher.height < deeds.y);
+    assert(await modal.locator(".profile-body").evaluate(el => el.scrollWidth <= el.clientWidth));
+    await modal.screenshot({ path: (process.env.SHOTS || "/tmp") + "/profile-" + width + ".png" });
+    await modal.locator(".close").click();
   }
 } finally {
   await browser.close();

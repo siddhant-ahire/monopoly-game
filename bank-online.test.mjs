@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+const coupons = !!process.env.TEST_COUPONS;
 const passes = !!process.env.TEST_PASSES;
 const pilot = !!process.env.TEST_PILOT;
 const rescue = !!process.env.TEST_RESCUE;
@@ -19,7 +20,16 @@ for (const file of [
 ])
   await copyFile(file, tmp + "/" + file);
 let engine = await readFile("match.mjs", "utf8");
-if (passes) engine = engine.replace("random = randomInt", "random = () => 0");
+if (passes) {
+  engine = engine.replace("random = randomInt", "random = () => 0");
+  // Only the isolated fixture starts the third player as an eliminated spectator.
+  const api = await readFile("api.mjs", "utf8");
+  await writeFile(tmp + "/api.mjs", api.replace(
+    "r.game.humans = r.users.length;",
+    `r.game.humans = r.users.length;
+     if (r.users.length === 3) Object.assign(r.game.players[2], { cash: 0, out: true });`,
+  ));
+}
 if (pilot) {
   const source = await readFile("pilot.mjs", "utf8");
   await writeFile(
@@ -32,7 +42,8 @@ await writeFile(
   tmp + "/match.mjs",
   treasure
     ? engine
-        .replace("random = randomInt", "random = () => 0")
+        // Host draws interest, then guest rolls 1+2 and draws Move back.
+        .replace("random = randomInt", "random = (() => { const seq = g.turn ? (g.round === 1 ? [0,1,3] : g.round === 2 ? [3,4,4] : [3,3,6]) : g.round === 1 ? [0,0,0] : g.round === 2 ? [3,3,6] : [0,0]; return () => seq.shift(); })()")
         .replace("pos: 0,", "pos: 9,")
     : engine.replace("export function fresh(", "function original(") +
         `
@@ -45,6 +56,14 @@ export function fresh(n){
    g.players[0]={pos:2,cash:200}
    g.owners[1]=null;g.owners[6]=0;g.levels[2]=0
    g.phase='upgrade'
+ }
+ if(${coupons}){
+   g.phase='roll'
+   g.players[0].upgradeVouchers=1
+   g.players[0].skipVouchers=1
+   g.players[0].swapVouchers=1
+   g.owners[1]=null
+   g.owners[4]=g.owners[5]=g.owners[6]=g.owners[7]=g.owners[9]=1
  }
  if(${pilot}){g.players[0].cash=15000}
  if(${rescue}){g.phase='rescue';g.players[0].cash=-1080}
@@ -76,19 +95,67 @@ try {
     await p.waitForSelector("#create");
   }
   await Promise.all([register(host, "Host"), register(guest, "Guest")]);
+  if (passes) await host.selectOption("#capacity", "3");
   await host.click("#create");
   await host.waitForFunction(
     () => document.querySelector("#copy span")?.textContent.length === 10,
   );
   await guest.fill("#code", await host.innerText("#copy span"));
   await guest.click(".secondary");
+  if (coupons) {
+    await host.click('[data-coupon=freeUpgrade]');
+    await host.check('.deal-dialog input[value="2"]');
+    assert.match(await host.innerText(".deal-dialog output"), /L1 → L2/);
+    await host.click(".approve-deal");
+    await guest.waitForSelector('[data-kind=freeUpgrade]');
+    await host.click('[data-coupon=swap]');
+    assert.deepEqual(await host.locator('[name=take]').evaluateAll(xs => xs.map(x => x.value)), ["9"]);
+    await host.click(".cancel-deal");
+    await host.click('[data-coupon=swap]');
+    await host.check('[name=give][value="2"]');
+    await host.check('[name=take][value="9"]');
+    await host.click(".approve-deal");
+    await guest.waitForSelector('[data-kind=swap]');
+    await host.waitForSelector("#roll:enabled");
+    assert.equal(await host.locator("[data-coupon]").count(), 1);
+    const position = await host.locator(".location").first().innerText();
+    await host.click('[data-coupon=skipRoll]');
+    await host.locator("dialog[open] footer button").first().click();
+    await guest.waitForSelector("#roll:enabled");
+    for (const p of [host, guest]) {
+      await p.locator("#history").getByText(/used a Skip Roll voucher/).waitFor();
+      assert.equal(await p.locator(".location").first().innerText(), position);
+    }
+    await guest.reload();
+    await guest.locator(".player").nth(1).click();
+    assert.match(await guest.innerText("dialog[open]"), /Taj Hotel/);
+    console.log("Voucher upgrade and protected swap synced on mobile and desktop");
+    await browser.close();
+    process.exit(0);
+  }
   if (passes) {
+    await guest.waitForSelector("#copy");
+    const spectator = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await register(spectator, "Watcher");
+    await spectator.fill("#code", await host.innerText("#copy span"));
+    await spectator.click(".secondary");
+    await spectator.getByText(/Spectating/).waitFor();
     await host.click("#prompt [data-action=offer]");
     await host.fill('[aria-label="give passes"]', "5");
     await host.fill('[aria-label="take cash"]', "400");
     await host.click(".approve-deal");
     await guest.getByText("5 rent passes", { exact: true }).waitFor();
+    await spectator.locator("#prompt .deal-review").first().waitFor();
+    assert.deepEqual(
+      await spectator.locator("#prompt .deal-review").allTextContents(),
+      await guest.locator("#prompt .deal-review").allTextContents(),
+    );
+    assert.equal(await spectator.locator("#prompt button").count(), 0);
+    assert(await spectator.locator("#roll").isHidden());
     await guest.click("[data-action=accept]");
+    await spectator.getByText(/Spectating/).waitFor();
+    assert(await spectator.locator("#prompt").isHidden());
+    console.log("Eliminated player saw the live offer without trade controls");
     await host.click("[data-action=upgrade]");
     await guest.click("#roll");
     await guest.click("[data-action=ask]");
@@ -169,9 +236,49 @@ try {
     await guest.reload();
     await guest.waitForSelector("#roll:enabled");
     assert.equal(await guest.locator(".receipt").count(), 0);
-    console.log(
-      "Host and guest saw Mystery Box credit. Reload did not replay it.",
-    );
+    await guest.click("#roll");
+    for (const p of [host, guest]) {
+      await p.locator(".event-card.chance").waitFor();
+      assert.match(await p.innerText(".event-card"), /Move back 1 space/);
+      assert.match(await p.innerText(".event-card"), /Taj Hotel/);
+    }
+    assert.equal(await host.locator("[data-action=continue]").count(), 0);
+    await guest.click("[data-action=continue]");
+    await guest.waitForSelector("[data-action=buy]");
+    await guest.click("[data-action=buy]");
+    await host.waitForSelector("#roll:enabled");
+    for (const p of [host, guest])
+      assert.match(await p.locator(".player").nth(1).innerText(), /Taj Hotel/);
+    await host.click("#roll");
+    await host.waitForSelector("#destination");
+    await guest.waitForSelector(".event-card.chance");
+    assert.equal(await guest.locator("#destination").count(), 0);
+    await host.selectOption("#destination", "2");
+    assert.match(await host.innerText(".destination-picker output"), /240/);
+    await host.click(".destination-picker button");
+    await host.waitForSelector("[data-action=pay]");
+    assert.match(await host.locator(".player").first().innerText(), /Taj Hotel/);
+    await host.click("[data-action=pay]");
+    await guest.click("#roll:enabled");
+    await guest.locator(".event-card.chest").waitFor();
+    assert.match(await guest.innerText(".event-card"), /50% off rent voucher/);
+    await guest.click("[data-action=continue]");
+    await host.click("#roll:enabled");
+    await host.click("[data-action=buy]");
+    await guest.click("#roll:enabled");
+    await guest.selectOption("#destination", "4");
+    await guest.click(".destination-picker button");
+    await guest.click("[data-action=ask]");
+    await host.click("[data-action=decline]");
+    await guest.waitForSelector("[data-action=useVoucher]");
+    assert.match(await guest.innerText("[data-action=useVoucher]"), /Pay ₹140/);
+    await guest.click("[data-action=useVoucher]");
+    await host.waitForSelector("#roll:enabled");
+    for (const p of [host, guest]) {
+      await p.locator("#history").getByText(/used a 50% voucher/).waitFor();
+      assert.match(await p.locator(".player").nth(1).innerText(), /13,900/);
+    }
+    console.log("Mystery Box, travel, voucher and discounted rent synced");
     await browser.close();
     process.exit(0);
   }

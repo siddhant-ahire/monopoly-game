@@ -101,7 +101,7 @@ function changeMusic(room, user, b) {
     send(stream?.res, { type: "music", music });
   return true;
 }
-function broadcast(r) {
+function broadcast(r, connectingSeat) {
   if (!rooms.has(r.code)) return;
   const now = Date.now();
   syncPilot(r, now);
@@ -121,6 +121,7 @@ function broadcast(r) {
   r.streams.forEach((stream, i) =>
     send(stream?.res, {
       type: "state",
+      chat: i === connectingSeat ? r.chat : undefined,
       game: r.game.edition ? { ...r.game, edition: undefined } : r.game,
       music: musicSnapshot(r, now),
       users: r.users,
@@ -211,7 +212,7 @@ export async function api(req, res, next) {
       }
       room.streams[i] = { res, token };
       room.epoch++;
-      broadcast(room);
+      broadcast(room, i);
       res.on("close", () => {
         const seat = room.users.indexOf(user);
         if (room.streams[seat]?.res === res) disconnect(room, seat);
@@ -352,6 +353,7 @@ export async function api(req, res, next) {
         capacity,
         users: [user],
         streams: [null],
+        chat: [],
         absent: [],
         music: { videoId: null, playing: false, position: 0, rev: 0 },
         startingCash,
@@ -433,6 +435,20 @@ export async function api(req, res, next) {
     }
     if (room.streams[i]?.token !== token)
       return error("Reconnect to the room", 409);
+    if (path === "chat") {
+      const text = typeof b.text === "string" && b.text.trim();
+      if (!text || text.length > 300) return error("Enter 1–300 characters");
+      const now = Date.now();
+      const stream = room.streams[i];
+      if (now - stream.lastChat < 500) return error("Please wait a moment", 429);
+      stream.lastChat = now;
+      const message = { user, text, at: now };
+      room.chat.push(message);
+      if (room.chat.length > 50) room.chat.shift();
+      for (const member of room.streams)
+        send(member?.res, { type: "chat", message });
+      return reply();
+    }
     if (path === "music") {
       if (!changeMusic(room, user, b))
         return error("Playback changed or invalid video. Try again.", 409);

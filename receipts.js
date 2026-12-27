@@ -20,6 +20,8 @@ const labels = {
   upgrade: ["बांधकाम", "Upgraded", Building2],
   mortgage: ["कर्ज मिळाले", "Mortgage received", Landmark],
   repay: ["कर्ज फेडले", "Loan repaid", Landmark],
+  freeUpgrade: ["मोफत स्तरवाढ", "Free upgrade · +1 level", Building2],
+  swap: ["कार्ड अदलाबदल", "Cards swapped", ArrowLeftRight],
   trade: ["व्यवहार पूर्ण", "Trade complete", ArrowLeftRight],
   rent: ["भाडे", "Rent paid", ArrowLeftRight],
   chance: ["लकी ड्रॉ", "Lucky Draw", Ticket],
@@ -109,8 +111,8 @@ export function receipts(avatar, names, solo, playSound) {
     const detail =
       card ||
       (places.length && [
-        places.map((t) => t.mr).join(" · ") + more,
-        places.map((t) => t.en).join(" · ") + more,
+        places.map((t) => t.mr).join(kind === "swap" ? " ⇄ " : " · ") + more,
+        places.map((t) => t.en).join(kind === "swap" ? " ⇄ " : " · ") + more,
       ]);
     el.innerHTML =
       rows
@@ -139,7 +141,7 @@ export function receipts(avatar, names, solo, playSound) {
       if (player && !matchMedia("(prefers-reduced-motion: reduce)").matches)
         player.animate(
           [
-            { boxShadow: "0 0 0 3px " + (to > from ? "#12be89" : "#ff6559") },
+            { boxShadow: "0 0 0 3px " + (to === from ? "#2572df" : to > from ? "#12be89" : "#ff6559") },
             { boxShadow: "0 0 0 9px transparent" },
           ],
           { duration: 850, iterations: 2 },

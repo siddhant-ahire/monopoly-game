@@ -15,7 +15,7 @@ import {
   tradeText,
   cashOut,
   formatMoney,
-  decksFor,
+  decksFor, cardTrip, cardAmount, awardCard, useVoucher, spendSkipRoll, redeemPropertyVoucher,
   transactLoan,
   loanLog,
   debt,
@@ -73,14 +73,14 @@ export function move(
     name = users[i],
     peer = users[owner];
   const allowed = {
-    roll: ["roll", "mortgage", "repay", "offer", "cashOut"],
+    roll: ["roll", "skipRoll", "mortgage", "repay", "offer", "cashOut", "freeUpgrade", "swap"],
     trade: ["accept", "reject", "cancel"],
     rescue: ["cashOut", "keep", "mortgage", "offer"],
     buy: ["buy", "skip", "sell", "mortgage"],
     upgrade: ["upgrade", "skip", "offer", "sell", "mortgage"],
-    rent: ["pay", "ask", "usePass"],
+    rent: ["pay", "ask", "usePass", "useVoucher"],
     request: ["waive", "decline"],
-    due: ["pay", "usePass"],
+    due: ["pay", "usePass", "useVoucher"],
     card: ["continue"],
   };
   const authorized = action === "cancel" ? g.turn : actor(g);
@@ -97,7 +97,7 @@ export function move(
   };
   const finish = () => {
     const forcedCharge =
-      action === "pay" ||
+      action === "pay" || action === "useVoucher" ||
       action === "continue" ||
       (action === "roll" && tiles[p.pos].type === "jail");
     if (
@@ -137,6 +137,21 @@ export function move(
     delete g.motion;
     delete g.transfer;
   };
+  if (action === "skipRoll") {
+    const entry = spendSkipRoll(g, name, name);
+    if (!entry) return false;
+    commit();
+    log(...entry);
+    finish();
+    return true;
+  }
+  if (action === "freeUpgrade" || action === "swap") {
+    const entry = redeemPropertyVoucher(g, action, assets, users);
+    if (!entry) return false;
+    commit();
+    log(...entry);
+    return true;
+  }
   if (action === "offer") {
     if (!validDeal(g, assets)) return false;
     const upgrading = g.phase === "upgrade";
@@ -203,6 +218,14 @@ export function move(
     if (g.phase === "rescue") finish();
     return true;
   }
+  if (action === "useVoucher") {
+    const entry = useVoucher(g, users);
+    if (!entry) return false;
+    commit();
+    log(...entry);
+    finish();
+    return true;
+  }
   if (action === "usePass") {
     if (!redeemPass(g, i, owner)) return false;
     commit();
@@ -237,20 +260,33 @@ export function move(
     commit();
     return true;
   }
+  const trip = action === "continue" && cardTrip(g, g.card, assets?.destination);
+  if (action === "continue" && g.card?.[3] === "choose" && !trip) return false;
   commit();
-  if (action === "roll") {
-    const { dice, steps, bonus } = rollDice(g.size, random);
-    g.bonus = bonus;
-    g.motion = { dice, i, from: p.pos };
-    log(
-      name + (dice.length === 1 ? " · फासा " : " · फासे ") + steps,
-      name + " rolled " + steps,
-    );
-    if (p.pos + steps >= tiles.length) {
-      p.cash += 2000;
-      log(name + " · +" + money(2000), name + " passed Start");
+  if (action === "continue") delete g.card;
+  if (action === "roll" || trip) {
+    if (trip) {
+      if (trip.steps)
+        g.motion = { i, from: p.pos, steps: trip.steps, to: trip.to };
+      if (trip.start || (trip.steps > 0 && trip.to < p.pos)) {
+        p.cash += 2000;
+        log(name + " · +" + money(2000), name + " passed Start");
+      }
+      p.pos = trip.to;
+    } else {
+      const { dice, steps, bonus } = rollDice(g.size, random);
+      g.bonus = bonus;
+      g.motion = { dice, i, from: p.pos };
+      log(
+        name + (dice.length === 1 ? " · फासा " : " · फासे ") + steps,
+        name + " rolled " + steps,
+      );
+      if (p.pos + steps >= tiles.length) {
+        p.cash += 2000;
+        log(name + " · +" + money(2000), name + " passed Start");
+      }
+      p.pos = (p.pos + steps) % tiles.length;
     }
-    p.pos = (p.pos + steps) % tiles.length;
     const n = p.pos,
       t = tiles[n],
       o = g.owners[n];
@@ -274,9 +310,9 @@ export function move(
       const deck = decksFor(g)[+(t.type === "chest")];
       g.card = deck[random(deck.length)];
       const [m, e, v] = g.card;
-      p.cash += v;
-      const amount = (v > 0 ? "+" : "−") + money(Math.abs(v));
-      log(m + " " + amount, name + " · " + e + " " + amount);
+      awardCard(p, g.card);
+      const amount = cardAmount(v, g.edition);
+      log((m + " " + amount).trim(), (name + " · " + e + " " + amount).trim());
       g.phase = "card";
       return true;
     }

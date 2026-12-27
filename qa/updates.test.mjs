@@ -282,7 +282,7 @@ for (const size of sizes) {
             play(g, p.cash >= board[p.pos].price / 2 ? "upgrade" : "skip");
             break;
           case "card":
-            play(g, "continue");
+            play(g, "continue", g.card[3] === "choose" ? { destination: 0 } : []);
             break;
           case "rent":
             play(g, "pay");

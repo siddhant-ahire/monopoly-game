@@ -137,8 +137,8 @@ for (const [n, price] of prices.entries()) {
 }
 for (const n of [3, 11, 19, 27])
   for (const [i, v] of (n % 16 === 3
-    ? [-300, 1500, -500, 900]
-    : [600, -700, 1200, -400]
+    ? [-300, 1500]
+    : [600, -700]
   ).entries())
     test("Card " + n + "/" + i + " pays " + v + " once", () => {
       const g = land(n, fresh(), i);
@@ -279,6 +279,7 @@ for (const count of [2, 3, 4])
                   : "skip";
             if (action === "sell") assets = f.assets;
           }
+          if (g.card?.[3] === "choose") assets = { destination: 0 };
           play(g, action, assets, rng);
           for (const [i, p] of g.players.entries()) {
             assert(p.pos >= 0 && p.pos < 32 && Number.isInteger(p.cash));
@@ -306,11 +307,11 @@ for (const count of [2, 3, 4])
   });
 
 const phases = {
-  roll: ["roll", "mortgage", "repay"],
+  roll: ["roll", "skipRoll", "mortgage", "repay", "freeUpgrade", "swap"],
   buy: ["buy", "sell", "mortgage", "skip"],
-  rent: ["pay", "ask", "usePass"],
+  rent: ["pay", "ask", "usePass", "useVoucher"],
   request: ["decline", "waive"],
-  due: ["pay", "usePass"],
+  due: ["pay", "usePass", "useVoucher"],
   upgrade: ["upgrade", "skip", "mortgage", "sell", "offer"],
   card: ["continue"],
   end: [],

@@ -1,6 +1,8 @@
+import { eventCard, destinationPicker } from "./event-card";
 import { roomText } from "./room-labels.js";
 import { pickerHTML, setupWorld } from "./world-picker.js";
 import { bilingual as bi } from "./data.js";
+import { roomChat } from "./chat";
 import { roomMusic } from "./music";
 import {
   modePicker,
@@ -16,7 +18,7 @@ import {
 } from "./deals";
 import { offer, selectSale, loanDialog } from "./bank";
 import { callPanel } from "./call";
-import { passesFor, money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
+import { passesFor, voucherRent, money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
 import { createElement, Play, X, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
@@ -215,7 +217,11 @@ export async function online({ render, motion, results, previewBoard, landing })
     gameColumn.className = "game-column";
     gameColumn.append(...sidebar.children);
     sidebar.append(gameColumn);
-    const music = roomMusic(sidebar, post, session.room);
+    const social = document.createElement("div");
+    social.className = "social-column";
+    sidebar.append(social);
+    const chat = roomChat(social, post, session);
+    const music = roomMusic(social, post, session.room);
     const events = new EventSource("/api/events");
     function close(message) {
       if (closed) return;
@@ -393,7 +399,24 @@ export async function online({ render, motion, results, previewBoard, landing })
         roll.onclick = results;
         return;
       }
-      if (g.players[seat].out) {
+      if (phase === "card") {
+        roll.hidden = true;
+        prompt.hidden = false;
+        prompt.innerHTML =
+          "<div><b>" + users[i] + "</b>" + bi(t.mr, t.en) + "</div>" +
+          eventCard(g, g.card);
+        if (seat === i && g.card[3] === "choose") {
+          destinationPicker(prompt, g, destination => {
+            if (g.rev === latest.game.rev) act("continue", { destination });
+          });
+        } else if (seat === i) {
+          prompt.insertAdjacentHTML("beforeend", '<footer><button data-action="continue">' +
+            bi("पुढे जा", "Continue") + "</button></footer>");
+          prompt.querySelector("button").onclick = () => act("continue");
+        }
+        return;
+      }
+      if (g.players[seat].out && phase !== "trade") {
         roll.innerHTML = bi(
           "पैसे व मालमत्ता संपली · तुम्ही बाद",
           "No cash or property left · Spectating",
@@ -535,10 +558,6 @@ export async function online({ render, motion, results, previewBoard, landing })
           ],
           ["skip", bi("पुढे जा", "Skip")],
         ];
-      } else if (phase === "card") {
-        const [m, e, v] = g.card;
-        text += bi(m + " " + (v < 0 ? "−" : "+") + money(Math.abs(v)), e);
-        actions = [["continue", bi("पुढे जा", "Continue")]];
       } else if (phase === "request") {
         text += bi(
           users[i] + " साठी " + due + " माफ करायचे?",
@@ -553,7 +572,8 @@ export async function online({ render, motion, results, previewBoard, landing })
           (phase === "due" ? "विनंती नाकारली · " : "") + "भाडे " + due,
           (phase === "due" ? "Declined · " : "") + "Pay " + owner,
         );
-        if (g.players[i].cash < rentFor(g, n))
+        const half = voucherRent(g);
+        if (g.players[i].cash < (half || rentFor(g, n)))
           text += g.owners.includes(i)
             ? bi(
                 "उरलेल्या रकमेसाठी विक्री, व्यवहार किंवा तारण निवडा",
@@ -561,6 +581,11 @@ export async function online({ render, motion, results, previewBoard, landing })
               )
             : bi("भरल्यास बाद व्हाल", "Payment eliminates you");
         actions = [["pay", bi(owner + " ला द्या", "Pay " + due)]];
+        if (half)
+          actions.push(["useVoucher", bi(
+            "५०% कूपन · " + money(half) + " द्या",
+            "Use 50% voucher · Pay " + money(half) + " · " + g.players[i].vouchers + " left",
+          )]);
         const count = passesFor(g, i, g.owners[n]);
         if (count)
           actions.push([
@@ -596,7 +621,9 @@ export async function online({ render, motion, results, previewBoard, landing })
         roll.hidden = false;
         roll.innerHTML = bi(
           "चाल सुरू आहे",
-          data.users[g.motion.i] + " rolled " + diceTotal(g.motion.dice),
+          g.motion.dice
+            ? data.users[g.motion.i] + " rolled " + diceTotal(g.motion.dice)
+            : data.users[g.motion.i] + " → " + tiles[g.motion.to].en,
         );
         await motion(g.motion);
         animating = false;
@@ -616,6 +643,8 @@ export async function online({ render, motion, results, previewBoard, landing })
         location.replace("?solo");
         return;
       }
+      if (data.type === "chat") return chat.receive(data.message);
+      if (data.chat) chat.connect(data.chat);
       if (data.type === "music") return music.receive(data.music);
       music.receive(data.music);
       if (data.type === "signal") return call.signal(data);
@@ -627,6 +656,7 @@ export async function online({ render, motion, results, previewBoard, landing })
     };
     events.onerror = () => {
       paused = true;
+      chat.disconnect();
       music.disconnect();
       call.disconnect();
       draw();

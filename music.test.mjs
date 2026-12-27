@@ -88,18 +88,36 @@ try {
       await panel.waitFor();
       const history = await page.locator("#history").boundingBox();
       const music = await panel.boundingBox();
+      const chat = await page.locator("#room-chat").boundingBox();
+      assert(music.y >= chat.y + chat.height);
+      assert(Math.abs(music.x - chat.x) < 1);
       const controls = await page.locator("#call").boundingBox();
       const board = await page.locator("#stage").boundingBox();
       if (page.viewportSize().width >= 1240) {
         assert(board.x + board.width <= controls.x);
         assert(music.x >= controls.x + controls.width);
-        assert(Math.abs(music.y - controls.y) < 1);
+        assert(Math.abs(chat.y - controls.y) < 1);
         assert(music.x + music.width <= page.viewportSize().width);
       } else {
-        assert(music.y >= history.y + history.height);
+        assert(chat.y >= history.y + history.height);
       }
     }
   }
+  await checkMusicPosition();
+  await b.click(".chat-heading");
+  await a.fill("#room-chat input", "डील करूया? 🎲 <img src=x>");
+  await a.press("#room-chat input", "Enter");
+  await b.waitForSelector(".chat-heading strong:not([hidden])");
+  assert.equal(await b.innerText(".chat-heading strong"), "1");
+  await b.click(".chat-heading");
+  assert.match(await b.innerText(".chat-log"), /डील करूया.*<img src=x>/);
+  assert.equal(await b.locator(".chat-log img").count(), 0);
+  await b.fill("#room-chat input", "Five passes for Paris?");
+  await b.click("#room-chat form button");
+  await a.waitForSelector(".chat-log .theirs");
+  assert.match(await a.innerText(".chat-log .theirs"), /Five passes for Paris/);
+  assert.equal(await a.locator(".chat-log .mine").count(), 1);
+  assert(await a.isEnabled("#roll"));
   await checkMusicPosition();
   assert(await a.isVisible(".music-box"));
   await a.screenshot({ path: process.env.SHOTS + "/music-wide.png" });
@@ -140,6 +158,9 @@ try {
   await timeAt(b, 50);
   assert.equal(await b.getAttribute("[data-video]", "data-playing"), "no");
   await b.reload();
+  await b.waitForSelector(".chat-log .mine");
+  assert.equal(await b.locator(".chat-log > div").count(), 2);
+  assert.equal(await a.locator(".chat-log > div").count(), 2);
   await b.waitForSelector("[data-playing=no]", { state: "attached" });
   assert.equal(await b.inputValue(".music-seek input"), "50");
   await b.click("[data-music=toggle]");

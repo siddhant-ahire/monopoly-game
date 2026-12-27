@@ -1,3 +1,4 @@
+import { dieMotion, tossMs } from "./dice-motion";
 import { propertyArt, miniature } from "./landmarks.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -531,7 +532,7 @@ for (let [k, c] of [
 ]) {
   let g = group(harbour, k * 2.5, 0.05, 2.16);
   g.rotation.y = -0.21 * k;
-  g.userData.deck = k;
+  g.userData.deck = k < 0 ? "chance" : "chest";
   for (let j = 0; j < 5; j++)
     box(g, j % 2 ? cream : c, 1.39, 0.05, 1.82, 0, j * 0.052, 0, 0.023);
   const face = flat(
@@ -543,7 +544,7 @@ for (let [k, c] of [
       a.roundRect(22, 18, 468, 476, 24);
       a.stroke();
       a.fillStyle = white;
-      const deck = tiles.find(t => t.type === (k < 0 ? "chance" : "chest"));
+      const deck = tiles.find(t => t.type === g.userData.deck);
       a.font = "800 72px Mukta, sans-serif";
       if (deck.mr !== deck.en) a.fillText(deck.mr, 256, 372, 428);
       a.font = "bold 44px Outfit";
@@ -560,7 +561,7 @@ for (let [k, c] of [
     0.236,
     0,
   );
-  deckLabels.push([face,k<0?"chance":"chest"]);
+  deckLabels.push([face, g.userData.deck]);
   if (k > 0) {
     let m = model(g, "chest");
     m.position.set(0, 0.24, -0.24);
@@ -1071,29 +1072,34 @@ const dice = [-1, 1].map((k, i) => {
   }
   return g;
 });
-const orient = [0, 0, -1, 0, 0, 1, 2],
-  yaw = [0, 0, 0, 1, -1, 0, 0];
-function face(i, v, t = 1) {
-  let g = dice[i],
-    k = i ? 1 : -1;
-  g.rotation.order = "YXZ";
-  g.rotation.set(
-    (orient[v] * Math.PI) / 2 + Math.PI * 4 * t * t,
-    k * 0.22 + Math.PI * 2 * t * t,
-    (yaw[v] * Math.PI) / 2 + 0.03 * k,
-  );
-  g.position.y = 0.56 + Math.abs(Math.sin(t * Math.PI * 3)) * t * 1.32;
-  g.position.x = dice[1].visible
-    ? k * (0.56 + 0.33 * Math.sin(t * Math.PI))
-    : 0;
+const diceShadows = dice.map(() => {
+  const shadow = flat(harbour, ink((ctx) => {
+    const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, "#092447");
+    gradient.addColorStop(1, "#09244700");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 128, 128);
+  }, 128, 128), 1.65, 1.65, 0, 0, 0);
+  shadow.material.depthWrite = false;
+  return shadow;
+});
+function dicePose(values) {
+  const paths = values.map((v, i) => dieMotion(dice[i], i, values.length, v));
+  return (progress) => paths.forEach((path, i) => {
+    const lift = path(progress * tossMs / 1000);
+    const shadow = diceShadows[i];
+    shadow.position.x = dice[i].position.x;
+    shadow.position.z = dice[i].position.z;
+    shadow.scale.setScalar(dice[i].scale.x + lift * 0.18);
+    shadow.material.opacity = 0.43 / (1 + 2 * lift);
+  });
 }
 function arrangeDice() {
   const count = diceCount(edge + 1);
   dice[1].visible = count === 2;
-  dice[0].position.z = count === 1 ? 2.35 : 2.24;
+  diceShadows[1].visible = count === 2;
   dice[0].scale.setScalar(count === 1 ? 1.18 : 1);
-  face(0, 5);
-  face(1, 3);
+  dicePose(count === 1 ? [5] : [5, 3])(1);
   board.dataset.dice = String(count);
 }
 arrangeDice();
@@ -1109,8 +1115,11 @@ function animate(ms, fn) {
     requestAnimationFrame(step);
   });
 }
-export const toss = (values) =>
-  animate(940, (t) => values.forEach((v, i) => face(i, v, 1 - t)));
+export async function toss(values) {
+  const pose = dicePose(values);
+  if (motionPreference.matches) return pose(1);
+  await animate(tossMs, pose);
+}
 export function interact(click) {
   let ray = new T.Raycaster(),
     hover;
@@ -1139,14 +1148,7 @@ export function interact(click) {
   board.onpointerleave = () => (hover = null);
   board.onclick = (e) => {
     let o = pick(e);
-    if (o)
-      click(
-        cells.includes(o)
-          ? cells.indexOf(o)
-          : o.userData.deck
-            ? "deck"
-            : "roll",
-      );
+    if (o) click(cells.includes(o) ? cells.indexOf(o) : o.userData.deck ?? "roll");
   };
   renderer.setAnimationLoop((now) => {
     cells.forEach(

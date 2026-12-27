@@ -334,3 +334,12 @@ dialog:has(.budget) footer button:disabled,
   opacity: 0.55;
   cursor: default;
 }
+.deal-sides.upgrade-choice { grid-template-columns: minmax(0, 1fr); }
+.voucher-bar button { background: #fff0d7; color: #84420a; }
+.voucher-bar button small { color: inherit; }
+.deal-dialog output { overflow-wrap: anywhere; }
+@media (min-width: 801px) and (min-height: 591px) {
+  #players:has(.voucher-bar) { max-height: 52vh; overflow-y: auto; }
+}
+.voucher-bar { flex-wrap: wrap; }
+.voucher-bar button { flex: 1 1 115px; }

@@ -111,7 +111,7 @@ test(
           card: "continue",
         }[phase];
         assert(action, phase);
-        await host.post("move", { code, action, rev });
+        await host.post("move", { code, action, rev, assets: s.game.card?.[3] === "choose" ? { destination: 0 } : [] });
       }
     }
     assert.fail("Room closed early");

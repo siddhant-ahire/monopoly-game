@@ -521,3 +521,13 @@ body.live #prompt > div {
     margin-block: 8px;
   }
 }
+
+#prompt footer:has([data-action="useVoucher"]) {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+:is(#prompt footer [data-action="useVoucher"], dialog:has(.rent-card) footer button:has(.voucher)) {
+  background: #d3f7e9;
+  color: #075644;
+  box-shadow: 0 4px #a2dfc8;
+}

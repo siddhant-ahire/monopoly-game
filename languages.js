@@ -140,14 +140,14 @@ export function symbol(code = "INR") {
 
 // Event order follows the two decks. Amounts are always taken from the game.
 export const events = {
-  hi: "रेल पास|लॉटरी जीती!|यातायात जुर्माना|त्योहार बोनस|बैंक ब्याज|मरम्मत खर्च|उत्सव का इनाम|इलाज का खर्च",
-  ta: "ரயில் பயணச்சீட்டு|லாட்டரி பரிசு|போக்குவரத்து அபராதம்|பண்டிகை போனஸ்|வங்கி வட்டி|பழுதுபார்ப்புச் செலவு|திருவிழாப் பரிசு|மருத்துவச் செலவு",
-  kn: "ರೈಲು ಪಾಸ್|ಲಾಟರಿ ಬಹುಮಾನ|ಸಂಚಾರ ದಂಡ|ಹಬ್ಬದ ಬೋನಸ್|ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ|ದುರಸ್ತಿ ವೆಚ್ಚ|ಹಬ್ಬದ ಬಹುಮಾನ|ವೈದ್ಯಕೀಯ ವೆಚ್ಚ",
-  zh: "通勤月票|彩票中奖！|交通罚款|节日奖金|银行利息|维修费|庆典奖品|医疗费",
-  ja: "定期券|宝くじ当選！|交通違反の罰金|お祝いボーナス|銀行利息|修理費|祭りの賞金|医療費",
-  es: "Abono de tren|¡Premio de lotería!|Multa de tráfico|Bono festivo|Intereses bancarios|Reparaciones|Premio del festival|Factura médica",
-  fr: "Abonnement de train|Gain au loto !|Amende routière|Prime de fête|Intérêts bancaires|Réparations|Prix du festival|Frais médicaux",
-  de: "Monatskarte|Lottogewinn!|Bußgeld|Festbonus|Bankzinsen|Reparaturkosten|Festpreis|Arztrechnung",
-  pt: "Passe de trem|Prêmio de loteria|Multa de trânsito|Bônus de festa|Juros bancários|Reparos|Prêmio do festival|Conta médica",
-  ar: "اشتراك القطار|جائزة اليانصيب|مخالفة مرورية|مكافأة العيد|فوائد البنك|تكاليف الصيانة|جائزة المهرجان|فاتورة طبية",
+  hi: "रेल पास|लॉटरी जीती!|एक घर आगे बढ़ें|एक घर पीछे जाएँ|सीधे जेल जाएँ|मुफ़्त पार्किंग में जाएँ|अपनी मंज़िल चुनें|बैंक ब्याज|मरम्मत खर्च|शुरुआत पर लौटें|चाल छोड़ने का कूपन|किराये पर 50% छूट का वाउचर|एक मुफ़्त अपग्रेड का वाउचर|कार्ड अदला-बदली वाउचर",
+  ta: "ரயில் பயணச்சீட்டு|லாட்டரி பரிசு|ஒரு கட்டம் முன்னேறு|ஒரு கட்டம் பின்னே செல்|நேராகச் சிறைக்குச் செல்|இலவச வாகன நிறுத்தத்துக்குச் செல்|செல்ல வேண்டிய இடத்தைத் தேர்ந்தெடு|வங்கி வட்டி|பழுதுபார்ப்புச் செலவு|தொடக்கத்திற்குத் திரும்பு|முறை தவிர்ப்பு கூப்பன்|வாடகையில் 50% தள்ளுபடி கூப்பன்|இலவச மேம்பாட்டு கூப்பன்|அட்டை மாற்று கூப்பன்",
+  kn: "ರೈಲು ಪಾಸ್|ಲಾಟರಿ ಬಹುಮಾನ|ಒಂದು ಮನೆ ಮುಂದೆ ಹೋಗಿ|ಒಂದು ಮನೆ ಹಿಂದೆ ಹೋಗಿ|ನೇರವಾಗಿ ಜೈಲಿಗೆ ಹೋಗಿ|ಉಚಿತ ಪಾರ್ಕಿಂಗ್‌ಗೆ ಹೋಗಿ|ನಿಮ್ಮ ಗಮ್ಯಸ್ಥಾನ ಆಯ್ಕೆಮಾಡಿ|ಬ್ಯಾಂಕ್ ಬಡ್ಡಿ|ದುರಸ್ತಿ ವೆಚ್ಚ|ಆರಂಭಕ್ಕೆ ಹಿಂತಿರುಗಿ|ಸರದಿ ಬಿಡುವ ಕೂಪನ್|ಬಾಡಿಗೆಗೆ 50% ರಿಯಾಯಿತಿ ಕೂಪನ್|ಉಚಿತ ಮೇಲ್ದರ್ಜೆ ಕೂಪನ್|ಕಾರ್ಡ್ ವಿನಿಮಯ ಕೂಪನ್",
+  zh: "通勤月票|彩票中奖！|前进一格|后退一格|直接入狱|前往免费停车场|选择目的地|银行利息|维修费|返回起点|跳过回合券|租金五折券|免费升级券|换卡券",
+  ja: "定期券|宝くじ当選！|1マス進む|1マス戻る|刑務所へ直行|無料駐車場へ移動|行き先を選ぶ|銀行利息|修理費|スタートに戻る|手番スキップ券|家賃50%オフ券|無料アップグレード券|カード交換券",
+  es: "Abono de tren|¡Premio de lotería!|Avanza una casilla|Retrocede una casilla|Ve a la cárcel|Ve al aparcamiento gratuito|Elige tu destino|Intereses bancarios|Reparaciones|Vuelve a la salida|Cupón para pasar turno|Cupón de 50% de descuento en el alquiler|Mejora gratis|Intercambio de cartas",
+  fr: "Abonnement de train|Gain au loto !|Avancez d’une case|Reculez d’une case|Allez en prison|Allez au parking gratuit|Choisissez votre destination|Intérêts bancaires|Réparations|Retournez au départ|Bon pour passer son tour|Bon de réduction de 50 % sur le loyer|Bon d’amélioration gratuite|Bon d’échange de cartes",
+  de: "Monatskarte|Lottogewinn!|Ein Feld vor|Ein Feld zurück|Direkt ins Gefängnis|Zum freien Parkplatz|Ziel wählen|Bankzinsen|Reparaturkosten|Zurück zum Start|Gutschein zum Aussetzen|Gutschein für 50 % Mietrabatt|Gratis-Upgrade|Kartentausch",
+  pt: "Passe de trem|Prêmio de loteria|Avance uma casa|Volte uma casa|Vá para a prisão|Vá ao estacionamento grátis|Escolha seu destino|Juros bancários|Reparos|Volte ao início|Cupom para pular a vez|Cupom de 50% de desconto no aluguel|Cupom de melhoria grátis|Cupom de troca de cartas",
+  ar: "اشتراك القطار|جائزة اليانصيب|تقدم خانة واحدة|تراجع خانة واحدة|اذهب مباشرة إلى السجن|اذهب إلى الموقف المجاني|اختر وجهتك|فوائد البنك|تكاليف الصيانة|عد إلى البداية|قسيمة تخطي الدور|قسيمة خصم 50% على الإيجار|قسيمة ترقية مجانية|قسيمة تبديل البطاقات",
 };

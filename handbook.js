@@ -29,7 +29,7 @@ import {
   completeSet,
   debt,
   tiles,
-  decks,
+  decks, cardAmount,
   people,
   money,
 } from "./data";
@@ -112,8 +112,8 @@ const lessons = [
     Coins,
     "भाडे आणि माफी",
     "Rent and waivers",
-    "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाचा भाडेमाफी पास असल्यास तो कधी वापरायचा हे तुम्ही ठरवा. नकार मिळाल्यावरही पास वापरता येतो. शिल्लक ऋण असल्यास मालमत्ता बँकेला विका, रोख रकमेसाठी व्यवहार करा किंवा तारण ठेवा. पैसे आणि मालमत्ता दोन्ही संपल्यावरच तुम्ही बाद होता.",
-    "Pay the owner or request a waiver for this visit. You can use one rent pass from that owner, even after a refusal. Paying saves the pass for later. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can still play if you own property. With no cash or property left you are out.",
+    "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाचा भाडेमाफी पास असल्यास तो कधी वापरायचा हे तुम्ही ठरवा. नकार मिळाल्यावरही पास वापरता येतो. मिस्ट्री बॉक्सचे एक कूपन वापरून कोणत्याही मालकाला अर्धे भाडे द्या किंवा कूपन पुढच्या वेळेसाठी ठेवा. शिल्लक ऋण असल्यास मालमत्ता बँकेला विका, रोख रकमेसाठी व्यवहार करा किंवा तारण ठेवा. पैसे आणि मालमत्ता दोन्ही संपल्यावरच तुम्ही बाद होता.",
+    "Pay the owner or request a waiver for this visit. You can use one rent pass from that owner, even after a refusal. Paying saves the pass for later. A Mystery Box voucher halves one rent payment to any owner. Choose it instead of a pass, even after a waiver is declined. The owner receives half. Unused vouchers carry over. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can still play if you own property. With no cash or property left you are out.",
   ],
   [
     KeyRound,
@@ -121,6 +121,13 @@ const lessons = [
     "Trade",
     "फासे टाकण्यापूर्वी खेळाडू निवडा. कार्डे, रोख रक्कम आणि भाडेमाफी पास ठरवा. एक पास देणाऱ्याच्या कोणत्याही मालमत्तेवर एकदा चालतो. बांधकामासाठी पैसे कमी असल्यास व्यवहार करा, इतर मालमत्ता विका किंवा तारण ठेवा. मान्यता मिळाल्यावरच व्यवहार पूर्ण होतो. तारण ठेवलेली कार्डे वापरता येत नाहीत. संगणकाला मिळणारे मूल्य समान किंवा जास्त असल्यास तो व्यवहार मान्य करतो.",
     "Before rolling choose Trade, a player, and cards, cash or rent passes on either side. Each pass covers one visit to any property of its issuer. Short on an upgrade? Trade for cash, mortgage or sell other properties, then confirm the upgrade. Only acceptance transfers the assets. Bots accept equal or better value. Mortgaged deeds are excluded.",
+  ],
+  [
+    Gift,
+    "मिस्ट्री बॉक्स कूपन",
+    "Mystery Box vouchers",
+    "फासे टाकण्यापूर्वी कूपन वापरा किंवा पुढच्या चालीसाठी ठेवा. चाल वगळण्याचे एक कूपन वापरल्यास तुमची जागा बदलत नाही आणि पुढचा खेळाडू खेळतो. मोफत स्तरवाढ एका जागेचा एकच स्तर वाढवते (कमाल ३). अदलाबदलीत तुमचे एक कार्ड देऊन दुसऱ्याचे एक कार्ड लगेच घ्या. समोरच्या खेळाडूचा पूर्ण रंगसंच आणि तारण ठेवलेली कार्डे निवडता येत नाहीत.",
+    "Before rolling, spend a saved voucher or keep it. Skip Roll spends one voucher to stay in place and pass the turn, even on a bonus roll. Free upgrade raises one property by one level, up to level 3. Swap exchanges one card each without approval. You may break your own set, but cannot take a card from another player’s complete set. Built levels stay with the cards. Mortgaged cards are excluded.",
   ],
   [
     Building2,
@@ -228,14 +235,14 @@ function specials() {
       Gift,
       "लकी ड्रॉ आणि मिस्ट्री बॉक्स",
       "Lucky Draw and Mystery Box",
-      "खालीलपैकी एक कार्ड मिळते. रक्कम लगेच जमा होते किंवा वजा होते.",
-      "Draw one random card from the corresponding deck. Its effect is immediate.",
+      "रक्कम लगेच बदलते. पुढे गेल्यावर नवीन घराचे नियम लागू होतात. थेट तुरुंगात किंवा विश्रांतीला गेल्यास सुरुवातीचा बोनस मिळत नाही. ठिकाण निवडताना पटावर किंवा यादीत इतर कोणतेही घर निवडा. सुरुवात निवडल्यास ₹२,००० मिळतात.",
+      "Cash changes immediately. Continue to move and follow the destination’s rules. Direct trips to Jail or Free Parking skip the Start bonus. With Choose your destination, tap any other space or pick it from the list and confirm. Only choosing Start earns the direct travel bonus of ₹2,000.",
     ],
   ]
     .map(lesson)
     .join(
       "",
-    )}</div><div class="deck-pages">${decks.map((cards, i) => `<section><h4>${i ? bi("मिस्ट्री बॉक्स", "Mystery Box") : bi("लकी ड्रॉ", "Lucky Draw")}</h4>${cards.map(([m, e, v]) => metric(m, e, (v < 0 ? "−" : "+") + money(Math.abs(v)))).join("")}</section>`).join("")}</div>`;
+    )}</div><div class="deck-pages">${decks.map((cards, i) => `<section><h4>${i ? bi("मिस्ट्री बॉक्स", "Mystery Box") : bi("लकी ड्रॉ", "Lucky Draw")}</h4>${cards.map(([m, e, v]) => metric(m, e, cardAmount(v))).join("")}</section>`).join("")}</div>`;
 }
 function lesson([symbol, m, e, mr, en]) {
   return `<section>${icon(symbol)}<div><h4>${bi(m, e)}</h4>${bi(mr, en)}</div></section>`;

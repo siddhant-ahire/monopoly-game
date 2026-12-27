@@ -217,14 +217,20 @@ const originalDecks = [
   [
     ["लोकलचा पास", "Local train pass", -300],
     ["लॉटरी लागली!", "Lottery win!", 1500],
-    ["वाहतूक दंड", "Traffic fine", -500],
-    ["दिवाळी बोनस", "Diwali bonus", 900],
+    ["एक घर पुढे जा", "Move forward 1 space", 0, "forward"],
+    ["एक घर मागे जा", "Move back 1 space", 0, "back"],
+    ["थेट तुरुंगात जा", "Go straight to Jail", -500, "jail"],
+    ["विश्रांतीच्या जागी जा", "Go to Free Parking", 0, "parking"],
+    ["तुमचे ठिकाण निवडा", "Choose your destination", 0, "choose"],
   ],
   [
     ["बँकेचे व्याज", "Bank interest", 600],
     ["दुरुस्ती खर्च", "Repair costs", -700],
-    ["गणेशोत्सव बक्षीस", "Festival prize", 1200],
-    ["वैद्यकीय खर्च", "Medical bill", -400],
+    ["थेट सुरुवातीला जा", "Return to Start", 2000, "start"],
+    ["चाल वगळण्याचे कूपन", "Skip Roll voucher", 0, "skipRoll"],
+    ["भाड्यावर ५०% सवलतीचे कूपन", "50% off rent voucher", 0, "voucher"],
+    ["मोफत स्तरवाढ कूपन", "Free upgrade voucher", 0, "freeUpgrade"],
+    ["कार्ड अदलाबदल कूपन", "Card swap voucher", 0, "swap"],
   ],
 ];
 
@@ -233,12 +239,32 @@ export function decksFor({ edition: e }) {
   if (!e || e.lang === "mr") return originalDecks;
   const labels = events[e.lang]?.split("|");
   return originalDecks.map((deck, i) =>
-    deck.map(([, name, value], j) => {
-      const en =
-        name === "Diwali bonus" && e.cc !== "IN" ? "Holiday bonus" : name;
-      return [labels?.[i * 4 + j] || en, en, value];
-    }),
+    deck.map(([, en, ...effect], j) => [
+      labels?.[i * originalDecks[0].length + j] || en, en, ...effect,
+    ]),
   );
+}
+
+export function cardAmount(value, board = edition) {
+  return value ? (value > 0 ? "+" : "−") + formatMoney(Math.abs(value), board) : "";
+}
+
+// Money is booked on reveal. Only travel waits for Continue. Direct transfers
+// bypass the intervening squares, including Start (the Start card pays itself).
+export function cardTrip(g, card, destination) {
+  const effect = card?.[3];
+  if (!effect || voucherKeys[effect]) return null;
+  const board = boardFor(g), from = g.players[g.turn].pos;
+  if (effect === "choose") {
+    if (!Number.isInteger(destination) || destination < 0 ||
+        destination >= board.length || destination === from) return null;
+    return { to: destination, steps: 0, start: destination === 0 };
+  }
+  const direct = { jail: "jail", parking: "car", start: "start" }[effect];
+  if (direct) return { to: board.findIndex(t => t.type === direct), steps: 0 };
+  if (effect !== "forward" && effect !== "back") return null;
+  const steps = effect === "back" ? -1 : 1;
+  return { to: (from + steps + board.length) % board.length, steps };
 }
 
 // The bank uses the same valuation as the player's net worth.
@@ -410,7 +436,87 @@ export function cashOut(g, ids) {
   p.cash += credit;
   return credit;
 }
-// A pass belongs to the recipient and applies to the issuer's entire portfolio.
+const voucherKeys = {
+  skipRoll: "skipVouchers",
+  voucher: "vouchers",
+  freeUpgrade: "upgradeVouchers",
+  swap: "swapVouchers",
+};
+export function awardCard(player, card) {
+  player.cash += card[2];
+  const key = voucherKeys[card[3]];
+  if (key) player[key] = (player[key] ?? 0) + 1;
+}
+
+export function spendSkipRoll(g, mr, en) {
+  const player = g.players[g.turn];
+  if (player.out || !(player.skipVouchers > 0)) return null;
+  player.skipVouchers--;
+  delete g.bonus;
+  return [
+    mr + " · कूपन वापरून चाल वगळली",
+    en + " used a Skip Roll voucher",
+  ];
+}
+
+// A complete set protects only the other player's cards in that set.
+// You can voluntarily give up a card from your own set.
+export function voucherCards(g, action, seat) {
+  if (!g.players[seat] || g.players[seat].out) return [];
+  const board = boardFor(g);
+  return holdings(g, seat).filter(n => {
+    if (!board[n].price) return false;
+    if (action === "freeUpgrade") return seat === g.turn && rentLevel(g, n) < 3;
+    return action === "swap" && (seat === g.turn || !completeSet(g, n));
+  });
+}
+
+export function redeemPropertyVoucher(g, action, selection, names) {
+  const i = g.turn, player = g.players[i];
+  if (action !== "freeUpgrade" && action !== "swap") return null;
+  const key = voucherKeys[action], n = selection?.give;
+  if (!(player[key] > 0) || !voucherCards(g, action, i).includes(n)) return null;
+  const board = boardFor(g), tile = board[n];
+  if (action === "freeUpgrade") {
+    player[key]--;
+    g.levels[n]++;
+    return [
+      names[i] + " · " + tile.mr + " · मोफत स्तरवाढ L" + g.levels[n],
+      names[i] + " upgraded " + tile.en + " for free to L" + g.levels[n],
+    ];
+  }
+  const { to, take } = selection;
+  if (!Number.isInteger(to) || to === i || !voucherCards(g, action, to).includes(take))
+    return null;
+  player[key]--;
+  g.owners[n] = to;
+  g.owners[take] = i;
+  return [
+    names[i] + " · " + tile.mr + " ⇄ " + board[take].mr + " · " + names[to],
+    names[i] + " swapped " + tile.en + " for " + names[to] + "’s " + board[take].en,
+  ];
+}
+
+export function voucherRent(g) {
+  const player = g.players[g.turn], owner = g.owners[player.pos];
+  if (!(player.vouchers > 0) || owner == null || owner === g.turn) return 0;
+  return rentFor(g, player.pos) / 2;
+}
+
+export function useVoucher(g, names) {
+  const fee = voucherRent(g);
+  if (!fee) return null;
+  const i = g.turn, player = g.players[i], owner = g.owners[player.pos];
+  player.vouchers--;
+  player.cash -= fee;
+  g.players[owner].cash += fee;
+  const paid = formatMoney(fee, g.edition);
+  return [
+    names[i] + " · ५०% सवलत · " + names[owner] + " ला " + paid + " भाडे दिले",
+    names[i] + " used a 50% voucher · paid " + paid + " to " + names[owner],
+  ];
+}
+
 export const passesFor = (g, holder, issuer) =>
   g.players[holder]?.passes?.[issuer] ?? 0;
 

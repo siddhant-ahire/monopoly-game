@@ -67,8 +67,8 @@ test("World · event values, signs and currencies stay with the room", () => {
   const cn = { ...fresh(), edition: editionFor("CN:1816670") };
   viewBoard(cn);
   for (const [game, draw] of [
-    [ny, 3],
-    [cn, 2],
+    [ny, 1],
+    [cn, 0],
   ]) {
     const rolls = [0, 1, draw];
     assert(move(game, ["A", "B"], 0, "roll", 0, () => rolls.shift()));
@@ -76,9 +76,9 @@ test("World · event values, signs and currencies stay with the room", () => {
     assert.deepEqual(game.card, decksFor(game)[0][draw]);
     assert.equal(game.players[0].cash, 15000 + game.card[2]);
   }
-  assert.match(ny.logs[0][1], /Holiday bonus \+\$900/);
-  assert.match(cn.logs[0][1], /Traffic fine −¥500/);
-  assert.match(bilingual(cn.card[0] + " −¥500", cn.card[1]), /交通罚款 −¥500/);
+  assert.match(ny.logs[0][1], /Lottery win! \+\$1,500/);
+  assert.match(cn.logs[0][1], /Local train pass −¥300/);
+  assert.match(bilingual(cn.card[0] + " −¥300", cn.card[1]), /通勤月票 −¥300/);
   viewBoard(ny);
   assert.match(
     bilingual("🏆 Player 1 · $12,400", "Player 1"),

@@ -7,7 +7,7 @@ import {
   people,
   money,
   debt,
-  holdings,
+  holdings, voucherCards,
   validDeal,
   funding,
   saleValue,
@@ -45,12 +45,12 @@ function promptDialog(title, ok, back, content, setup) {
     d.showModal();
   });
 }
-function deeds(g, i, cards, selling = false) {
+function deeds(g, i, cards, selling = false, radio = "") {
   return `<div class="deal-cards">${
     cards
       .map((n) => {
         const t = tiles[n];
-        return `<label style="--band:${t.color}"><input type="checkbox" value="${n}">${bi(t.mr, t.en)}<b>${money(selling ? saleValue(g, n) : propertyValue(g, n))} · L${rentLevel(g, n)}</b>${debt(g, n) ? bi("कर्ज वजा", "After loan payoff") : ""}</label>`;
+        return `<label style="--band:${t.color}"><input ${radio ? `type="radio" name="${radio}"` : 'type="checkbox"'} value="${n}">${bi(t.mr, t.en)}<b>${money(selling ? saleValue(g, n) : propertyValue(g, n))} · L${rentLevel(g, n)}</b>${debt(g, n) ? bi("कर्ज वजा", "After loan payoff") : ""}</label>`;
       })
       .join("") || bi("उपलब्ध कार्ड नाही", "No available cards")
   }</div>`;
@@ -351,4 +351,63 @@ export function setupBudgets(root, count, submit, host) {
   root.querySelector("#human")?.addEventListener("change", update);
   resize();
   return update;
+}
+
+export function propertyVoucherDialog(g, action, names) {
+  const swap = action === "swap", i = g.turn;
+  const own = voucherCards(g, action, i);
+  const targets = swap ? names.flatMap((name, seat) => {
+    if (seat === i || !g.players[seat]) return [];
+    const cards = voucherCards(g, action, seat);
+    return cards.length ? [{ seat, name, cards }] : [];
+  }) : [];
+  const available = own.length && (!swap || targets.length);
+  const intro = swap
+    ? bi("एका कार्डच्या बदल्यात एक कार्ड लगेच मिळेल. इतर खेळाडूंचे पूर्ण रंगसंच सुरक्षित आहेत.",
+        "Swap one card immediately without approval. Other players’ complete colour sets are protected.")
+    : bi("तुमच्या एका जागेचा स्तर मोफत वाढवा.", "Raise one property by one level for free. Level 3 is the maximum.");
+  const partner = swap ? `<label class="deal-price">${bi("खेळाडू","Player")}
+    <select name="partner">${targets.map(t => `<option value="${t.seat}">${t.name}</option>`).join("")}</select></label>` : "";
+  const side = (seat, title, content) => `<fieldset style="--player:${people[seat]}"><legend>${title}</legend>${content}</fieldset>`;
+  const choices = available ? `${partner}<div class="deal-sides ${swap ? "" : "upgrade-choice"}">
+    ${side(i, swap ? bi("तुम्ही द्याल", "You give") : bi("तुमची मालमत्ता", "Your property"), deeds(g, i, own, false, "give"))}
+    ${swap ? side(targets[0].seat, bi("तुम्हाला मिळेल", "You receive"), '<div class="swap-target"></div>') : ""}
+    </div><output aria-live="polite"></output>`
+    : `<output>${bi("पात्र कार्ड नाही. कूपन तुमच्याकडे राहील.", "No eligible cards yet. Your voucher stays saved.")}</output>`;
+  return promptDialog(
+    swap ? bi("कार्ड अदलाबदल कूपन", "Card swap voucher") : bi("मोफत स्तरवाढ कूपन", "Free upgrade voucher"),
+    swap ? bi("अदलाबदल करा", "Confirm swap") : bi("स्तर वाढवा", "Upgrade free"),
+    bi("रद्द करा", "Cancel"),
+    intro + choices,
+    (d, submit) => {
+      submit.disabled = true;
+      if (!available) return () => null;
+      const partner = d.querySelector("select");
+      const read = () => ({
+        give: Number(d.querySelector('[name=give]:checked')?.value),
+        ...(swap ? { to: Number(partner.value), take: Number(d.querySelector('[name=take]:checked')?.value) } : {}),
+      });
+      function update(event) {
+        if (swap && (!event || event.target === partner)) {
+          const {seat, cards} = targets[partner.selectedIndex];
+          const target = d.querySelector(".swap-target");
+          target.closest("fieldset").style.setProperty("--player", people[seat]);
+          target.innerHTML = deeds(g, seat, cards, false, "take");
+        }
+        const { give, take } = read();
+        submit.disabled = !Number.isInteger(give) || (swap && !Number.isInteger(take));
+        const out = d.querySelector("output");
+        out.hidden = submit.disabled;
+        if (!submit.disabled) {
+          out.textContent = swap
+            ? tiles[give].en + " ⇄ " + tiles[take].en
+            : tiles[give].en + " · L" + g.levels[give] + " → L" + (g.levels[give] + 1)
+              + " · " + money(tiles[give].price / 5 * 2 ** (g.levels[give] + 1));
+        }
+      }
+      d.onchange = update;
+      update();
+      return read;
+    },
+  );
 }

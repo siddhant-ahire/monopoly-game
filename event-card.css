@@ -1,0 +1,81 @@
+.event-card {
+  --accent: #2458b9;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 15px 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #dcecff, #f4f9ff);
+  border: 1px solid #bdd6fa;
+  color: #142f53;
+  font: 800 19px/1.2 Outfit, Mukta, sans-serif;
+}
+.event-card.chest {
+  --accent: #b64316;
+  background: linear-gradient(135deg, #ffe5c8, #fff9ef);
+  border-color: #ffd1a4;
+}
+.event-card svg {
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+}
+.event-card strong { font-size: 25px; font-variant-numeric: tabular-nums; }
+.event-card .credit { color: #067553; }
+.event-card .charge { color: #b7233d; }
+.event-card > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px dashed var(--accent);
+  width: 100%;
+  padding-top: 8px;
+  justify-content: center;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .event-card { animation: reveal-event 320ms ease-out; }
+  @keyframes reveal-event {
+    from { opacity: 0; transform: perspective(500px) rotateX(-28deg) scale(.94); }
+  }
+}
+.travel-choice { order: -1; overflow: auto; flex: 1 0 265px; }
+.destination-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.destination-picker :is(label, select) { grid-column: 1 / -1; }
+.destination-picker select {
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  font: 700 16px Outfit, Mukta, sans-serif;
+  color: #133964;
+  background: #edf5ff;
+  border: 1px solid #bfd8ff;
+  border-radius: 10px;
+}
+.destination-picker output { color: #125cc1; font-weight: 800; }
+.destination-picker button {
+  background: #1265d9;
+  color: white;
+  border-radius: 12px;
+  padding: 10px 19px;
+}
+.destination-picker button small { color: inherit; }
+.destination-picker button:disabled { opacity: .48; }
+.deck-list {
+  padding-inline-start: 1.8em;
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.deck-list li { padding: 9px 3px; }
+.deck-list li + li { border-top: 1px solid #dde9f5; }
+.deck-list li::marker { color: #1765d9; font-weight: 800; }
+.deck-list small { margin-top: 3px; font-size: 14px; }

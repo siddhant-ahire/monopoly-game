@@ -144,6 +144,17 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await a.post("move", { code, rev: 0, action: "roll" }, 409);
     },
   );
+  await t.test("Room chat verifies sender and does not advance the game", async () => {
+    await a.post("chat", { code, text: "   " }, 400);
+    await a.post("chat", { code, text: "a".repeat(301) }, 400);
+    await c.post("chat", { code, text: "offline" }, 409);
+    await a.post("chat", { code: "wrong", text: "other room" }, 409);
+    await a.post("chat", { code, user: "Guest02", text: "  hello  " });
+    const { message } = await guest("chat");
+    assert.equal(message.text, "hello");
+    assert.equal(message.user, a.credentials.name);
+    assert.deepEqual((await host("chat")).message, message);
+  });
   await t.test(
     "Reconnect replaces old stream, retry changes call epoch and drops previous signals",
     async () => {
@@ -152,6 +163,8 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       guest = replacement;
       const state = await guest();
       assert.equal(state.users.length, 3);
+      assert.equal(state.game.rev, 0);
+      assert.deepEqual(state.chat.map(m => m.text), ["hello"]);
       await a.post("retry", { code });
       const next = await guest();
       assert(next.epoch > state.epoch);

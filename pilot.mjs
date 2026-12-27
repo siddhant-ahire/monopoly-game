@@ -25,7 +25,9 @@ export function chooseAction(g) {
     case "request":
       return ["decline"];
     case "card":
-      return ["continue"];
+      return g.card?.[3] === "choose"
+        ? ["continue", { destination: 0 }]
+        : ["continue"];
     case "rescue": {
       if (p.cash === 0) return ["keep"];
       // Start with the smallest loan covering the gap, or the largest available.

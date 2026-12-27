@@ -5,6 +5,8 @@ export function snapshot(g) {
   return {
     rev: g.rev,
     turn: g.turn,
+    upgradeVouchers: g.players[g.turn]?.upgradeVouchers ?? 0,
+    swapVouchers: g.players[g.turn]?.swapVouchers ?? 0,
     cash: g.players.map((p) => p.cash),
     owners: [...g.owners],
     levels: [...g.levels],
@@ -39,7 +41,21 @@ export function transactions(before, after, game) {
       },
     ];
   }
-  if (from === balance) return [];
+  if (from === balance) {
+    if (i !== after.turn) return [];
+    const row = j => ({ i: j, from: before.cash[j], to: after.cash[j] });
+    if (before.upgradeVouchers > after.upgradeVouchers) {
+      const tile = after.levels.findIndex((v, n) => v > before.levels[n]);
+      if (tile >= 0) return [{ kind: "freeUpgrade", assets: [tile], rows: [row(i)] }];
+    }
+    if (before.swapVouchers > after.swapVouchers) {
+      const give = before.owners.findIndex((v,n) => v === i && after.owners[n] !== i);
+      const take = after.owners.findIndex((v,n) => v === i && before.owners[n] !== i);
+      if (give >= 0 && take >= 0)
+        return [{ kind: "swap", assets: [give, take], rows: [row(i), row(after.owners[give])] }];
+    }
+    return [];
+  }
   const n = game.players[i].pos;
   const entry = (kind, assets = [], old = from) => ({
     kind,
@@ -68,7 +84,7 @@ export function transactions(before, after, game) {
       game.phase === "card"
         ? game.card
         : decks[+(type === "chest")].find((c) => c[2] === balance - from);
-    if (card) {
+    if (card && card[2]) {
       const mid = balance - card[2];
       const draw = { ...entry(type, [], mid), card };
       return mid === from
