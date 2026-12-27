@@ -543,10 +543,11 @@ for (let [k, c] of [
       a.roundRect(22, 18, 468, 476, 24);
       a.stroke();
       a.fillStyle = white;
-      a.font = "800 78px Mukta";
-      if (edition?.lang !== "en") a.fillText(k < 0 ? "संधी" : "खजिना", 256, 377);
+      const deck = tiles.find(t => t.type === (k < 0 ? "chance" : "chest"));
+      a.font = "800 72px Mukta, sans-serif";
+      if (deck.mr !== deck.en) a.fillText(deck.mr, 256, 372, 428);
       a.font = "bold 44px Outfit";
-      a.fillText(k < 0 ? "CHANCE" : "TREASURE", 256, 446);
+      a.fillText(deck.en.toUpperCase(), 256, 446, 428);
       if (k < 0) {
         a.fillStyle = "#ffdc53";
         a.font = "900 287px Outfit";
@@ -993,7 +994,8 @@ function displayBoard(nextTiles, nextEdition, lobby = false, linked = false) {
     ctx.clearRect(36,302,440,90);
     ctx.fillStyle=white;
     ctx.font="800 72px Mukta, sans-serif";
-    if (edition?.lang !== "en") ctx.fillText(tiles.find(t=>t.type===type).mr,256,372,428);
+    const deck = tiles.find(t => t.type === type);
+    if (deck.mr !== deck.en) ctx.fillText(deck.mr,256,372,428);
     tex.needsUpdate=true;
   }
   arrangeDice();

@@ -55,7 +55,7 @@ try {
     console.log(txt);
   }
   await load(9, 0);
-  await check("chest", ["Bank", "Treasure", "+₹600", "₹15,600"]);
+  await check("chest", ["Bank", "Mystery Box", "+₹600", "₹15,600"]);
   assert.deepEqual(await p.evaluate(() => notes.filter((n) => n < 1500)), [784, 1175]);
   await p.getByText("Continue", { exact: true }).click();
   await p.waitForSelector("#roll:enabled");
@@ -65,6 +65,8 @@ try {
   await p.waitForSelector("#roll:enabled");
   assert.deepEqual(await p.evaluate(() => notes), [440, 294]);
   await p.setViewportSize({ width: 1360, height: 850 });
+  await load(1, 0);
+  await check("chance", ["Lucky Draw", "लकी ड्रॉ", "−₹300"]);
   await load(4, 0);
   await p.getByText("Buy", { exact: true }).click();
   await check("buy", ["Marine", "मरीन ड्राइव्ह", "−₹1,600", "₹13,400"]);

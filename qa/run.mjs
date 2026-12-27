@@ -45,6 +45,7 @@ const env = {
   TEST_LOAN: "",
   TEST_RESCUE: "",
   TEST_PILOT: "",
+  TEST_PASSES: "",
   TEST_TREASURE: "",
   TEST_WEBKIT: "",
 };
@@ -101,11 +102,12 @@ try {
       { TEST_PILOT: "1" },
     );
     await run("Board sizes, levels, trading, bonus and rescue", "updates.test");
+    await run("Online · upgrade and rent passes", "bank-online.test", { TEST_PASSES: "1" });
     await run("Online · rescue by trade and mortgage", "bank-online.test", {
       TEST_RESCUE: "1",
     });
-    await run("Treasure and purchase receipts", "receipts.test");
-    await run("Online · Treasure on both screens", "bank-online.test", {
+    await run("Mystery Box and purchase receipts", "receipts.test");
+    await run("Online · Mystery Box on both screens", "bank-online.test", {
       TEST_TREASURE: "1",
     });
     await run("Chrome · rooms, calls and multiplayer", "online.test");

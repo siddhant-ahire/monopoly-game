@@ -22,8 +22,8 @@ const labels = {
   repay: ["कर्ज फेडले", "Loan repaid", Landmark],
   trade: ["व्यवहार पूर्ण", "Trade complete", ArrowLeftRight],
   rent: ["भाडे", "Rent paid", ArrowLeftRight],
-  chance: ["संधी", "Chance", Ticket],
-  chest: ["खजिना", "Treasure", Gift],
+  chance: ["लकी ड्रॉ", "Lucky Draw", Ticket],
+  chest: ["मिस्ट्री बॉक्स", "Mystery Box", Gift],
   start: ["सुरुवात", "Passed Start", Flag],
   police: ["दंड", "Police fine", ShieldAlert],
 };

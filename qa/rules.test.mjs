@@ -244,7 +244,7 @@ for (const count of [2, 3, 4])
           assert(g.rev < 500 && g.round <= 20 && !g.players[actor(g)].out);
           let action = {
               roll: "roll",
-              upgrade: rng(2) ? "upgrade" : "skip",
+              upgrade: rng(2) && g.players[g.turn].cash >= funding(g).price ? "upgrade" : "skip",
               card: "continue",
               rent: rng(2) ? "ask" : "pay",
               request: rng(2) ? "decline" : "waive",
@@ -308,10 +308,10 @@ for (const count of [2, 3, 4])
 const phases = {
   roll: ["roll", "mortgage", "repay"],
   buy: ["buy", "sell", "mortgage", "skip"],
-  rent: ["pay", "ask"],
+  rent: ["pay", "ask", "usePass"],
   request: ["decline", "waive"],
-  due: ["pay"],
-  upgrade: ["upgrade", "skip"],
+  due: ["pay", "usePass"],
+  upgrade: ["upgrade", "skip", "mortgage", "sell", "offer"],
   card: ["continue"],
   end: [],
 };
@@ -379,7 +379,12 @@ test("Upgrade refused below cost and accepted with exact cash", () => {
     g.players[0].cash = cash;
     g.owners[2] = 0;
     land(2, g);
+    assert.equal(g.phase, "upgrade");
     if (cash === 600) play(g, "upgrade");
+    else {
+      reject(g, "upgrade");
+      play(g, "skip");
+    }
     assert.equal(g.turn, 1);
     assert.equal(g.levels[2], cash === 600 ? 1 : 0);
     assert.equal(g.players[0].cash, cash % 600);

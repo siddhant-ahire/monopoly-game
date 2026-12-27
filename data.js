@@ -12,7 +12,7 @@ export const colors = [
 const original = `सुरुवात|Start|start
 कुलाबा|Colaba|house
 ताज हॉटेल|Taj Hotel|taj
-संधी|Chance|chance
+लकी ड्रॉ|Lucky Draw|chance
 गेटवे|Gateway|gate
 चर्चगेट|Churchgate|train
 मरीन ड्राइव्ह|Marine Drive|tower
@@ -20,7 +20,7 @@ const original = `सुरुवात|Start|start
 तुरुंग|Jail|jail
 भायखळा|Byculla|house
 राणीची बाग|Rani Baug|park
-खजिना|Treasure|chest
+मिस्ट्री बॉक्स|Mystery Box|chest
 लालबाग|Lalbaug|temple
 दादर|Dadar|train
 शिवाजी पार्क|Shivaji Park|park
@@ -28,7 +28,7 @@ const original = `सुरुवात|Start|start
 विश्रांती|Free Parking|car
 वांद्रे|Bandra|house
 सी लिंक|Sea Link|bridge
-संधी|Chance|chance
+लकी ड्रॉ|Lucky Draw|chance
 जुहू|Juhu|beach
 अंधेरी|Andheri|train
 वर्सोवा|Versova|house
@@ -36,7 +36,7 @@ const original = `सुरुवात|Start|start
 तुरुंगात जा|Go to Jail|police
 पवई|Powai|tower
 घाटकोपर|Ghatkopar|house
-खजिना|Treasure|chest
+मिस्ट्री बॉक्स|Mystery Box|chest
 चेंबूर|Chembur|house
 सीएसएमटी|CSMT|train
 फोर्ट|Fort|fort
@@ -244,10 +244,15 @@ export function decksFor({ edition: e }) {
 // The bank uses the same valuation as the player's net worth.
 export const propertyValue = (g, n) =>
   boardFor(g)[n].price * (1 + g.levels[n] / 2);
+export function canUpgrade(g) {
+  const n = g.players[g.turn].pos;
+  return g.owners[n] === g.turn && boardFor(g)[n].price > 0 &&
+    !debt(g, n) && rentLevel(g, n) < 3;
+}
 export function funding(g) {
   const tiles = boardFor(g);
   const p = g.players[g.turn],
-    price = tiles[p.pos].price;
+    price = tiles[p.pos].price / (g.owners[p.pos] === g.turn ? 2 : 1);
   const assets = g.owners.flatMap((owner, n) =>
     owner === g.turn && n !== p.pos && !debt(g, n) && tiles[n].price ? [n] : [],
   );
@@ -268,7 +273,7 @@ export function sellToBank(g, selection) {
   const p = g.players[g.turn];
   if (
     gap <= 0 ||
-    g.owners[p.pos] != null ||
+    (g.owners[p.pos] != null && !canUpgrade(g)) ||
     !selection.every((n) => assets.includes(n))
   )
     return 0;
@@ -324,8 +329,7 @@ export function loanAssets(g, repay = false) {
   );
 }
 export function transactLoan(g, action, selection, purchasing = false) {
-  const tiles = boardFor(g),
-    player = g.players[g.turn],
+  const player = g.players[g.turn],
     repay = action === "repay";
   if (
     g.over ||
@@ -345,11 +349,13 @@ export function transactLoan(g, action, selection, purchasing = false) {
   );
   if (repay && amount > player.cash) return 0;
   if (purchasing) {
-    const gap = tiles[player.pos].price - player.cash;
-    if (repay || gap <= 0 || amount < gap || g.owners[player.pos] != null)
+    const { gap, assets } = funding(g);
+    if (repay || gap <= 0 || amount < gap ||
+        (g.owners[player.pos] != null && !canUpgrade(g)) ||
+        !selection.every(n => assets.includes(n)))
       return 0;
   }
-  g.loans ??= Array(tiles.length).fill(0);
+  g.loans ??= Array(g.owners.length).fill(0);
   for (const n of selection) g.loans[n] = repay ? 0 : payoff(g, n);
   player.cash += repay ? -amount : amount;
   return amount;
@@ -404,6 +410,27 @@ export function cashOut(g, ids) {
   p.cash += credit;
   return credit;
 }
+// A pass belongs to the recipient and applies to the issuer's entire portfolio.
+export const passesFor = (g, holder, issuer) =>
+  g.players[holder]?.passes?.[issuer] ?? 0;
+
+export function redeemPass(g, payer, owner) {
+  const n = g.players[payer].pos;
+  if (g.turn !== payer || owner === payer || g.owners[n] !== owner ||
+      !passesFor(g, payer, owner) || !(rentFor(g, n) > 0)) return false;
+  g.players[payer].passes[owner]--;
+  return true;
+}
+
+export function passLog(g, payer, owner, names) {
+  const left = passesFor(g, payer, owner);
+  const fee = formatMoney(rentFor(g, g.players[payer].pos), g.edition);
+  return [
+    names[payer] + " · " + names[owner] + " यांचा भाडेमाफी पास वापरला · " + fee + " · उरले " + left,
+    names[payer] + " used a rent pass from " + names[owner] + " · " + fee + " waived · " + left + " left",
+  ];
+}
+
 export function validDeal(g, d) {
   if (
     !d ||
@@ -425,9 +452,13 @@ export function validDeal(g, d) {
       side.cards.length > g.owners.length
     )
       return false;
+    const recipient = i === g.turn ? d.to : g.turn;
+    const count = side.passes === undefined ? 0 : side.passes;
+    if (!Number.isSafeInteger(count) || count < 0 ||
+        !Number.isSafeInteger(count + passesFor(g, recipient, i))) return false;
     const own = holdings(g, i);
     return (
-      (side.cash > 0 || side.cards.length > 0) &&
+      (side.cash > 0 || count > 0 || side.cards.length > 0) &&
       new Set(side.cards).size === side.cards.length &&
       side.cards.every((n) => own.includes(n))
     );
@@ -436,11 +467,16 @@ export function validDeal(g, d) {
     valid(g.turn, d.give) &&
     valid(d.to, d.take) &&
     (g.players[g.turn].cash >= 0 || d.take.cash > 0) &&
-    d.give.cards.length + d.take.cards.length > 0
+    (d.give.cards.length + d.take.cards.length > 0 || d.give.passes > 0 || d.take.passes > 0)
   );
 }
 export function exchange(g, d) {
   if (!validDeal(g, d)) return false;
+  for (const [holder, issuer, side] of [[d.to, g.turn, d.give], [g.turn, d.to, d.take]]) {
+    if (!side.passes) continue;
+    const wallet = g.players[holder].passes ??= Array(g.players.length).fill(0);
+    wallet[issuer] += side.passes;
+  }
   const difference = d.give.cash - d.take.cash;
   g.players[g.turn].cash -= difference;
   g.players[d.to].cash += difference;
@@ -455,6 +491,7 @@ export function tradeText(g, d, names) {
       names[i] +
       " · " +
       [
+        ...(side.passes ? [side.passes + (lang === "mr" ? " भाडेमाफी पास" : " rent passes")] : []),
         ...side.cards.map((n) => board[n][lang]),
         ...(side.cash ? [formatMoney(side.cash, g.edition)] : []),
       ].join(" + ");

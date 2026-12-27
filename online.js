@@ -12,11 +12,11 @@ import {
   boardPicker,
   rescueChoices,
   rescueAction,
-  dealSummary,
+  dealSummary, offerDialog, upgradeBuyer,
 } from "./deals";
 import { offer, selectSale, loanDialog } from "./bank";
 import { callPanel } from "./call";
-import { money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
+import { passesFor, money, tiles, viewBoard, seats, rentFor, diceTotal } from "./data";
 import { createElement, Dices, Play, X, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
@@ -452,8 +452,17 @@ export async function online({ render, motion, results, previewBoard, landing })
       prompt.hidden = false;
       let text = bi(t.mr, t.en),
         actions = [];
-      if (phase === "buy" && g.players[i].cash < t.price) {
-        const { summary, enough, sell, skip, canBorrow, borrow } = offer(g);
+      if (
+        (phase === "buy" && g.players[i].cash < t.price) ||
+        (phase === "upgrade" && g.players[i].cash < t.price / 2)
+      ) {
+        const trade =
+          phase === "upgrade" &&
+          g.players.some((_, j) => upgradeBuyer(g, j, online));
+        const { summary, enough, sell, skip, canBorrow, borrow } = offer(
+          g,
+          trade,
+        );
         prompt.innerHTML =
           "<div>" +
           text +
@@ -465,11 +474,22 @@ export async function online({ render, motion, results, previewBoard, landing })
             ? '<button data-action="mortgage">' + borrow + "</button>"
             : "") +
           (enough ? '<button data-action="sell">' + sell + "</button>" : "") +
+          (trade
+            ? '<button data-action="offer">' +
+              bi("व्यवहार", "Trade") +
+              "</button>"
+            : "") +
           '<button data-action="skip">' +
           skip +
           "</button></footer>";
         prompt.querySelector('[data-action="skip"]').onclick = () =>
           act("skip");
+        if (trade)
+          prompt.querySelector('[data-action="offer"]').onclick = async () => {
+            const deal = await offerDialog(g, users, online, true);
+            if (deal && latest.game.rev === g.rev && latest.seat === seat)
+              act("offer", deal);
+          };
         if (canBorrow)
           prompt.querySelector('[data-action="mortgage"]').onclick =
             async () => {
@@ -522,6 +542,12 @@ export async function online({ render, motion, results, previewBoard, landing })
               )
             : bi("भरल्यास बाद व्हाल", "Payment eliminates you");
         actions = [["pay", bi(owner + " ला द्या", "Pay " + due)]];
+        const count = passesFor(g, i, g.owners[n]);
+        if (count)
+          actions.push([
+            "usePass",
+            bi("पास वापरा · " + count, "Use rent pass · " + count + " left"),
+          ]);
         if (phase === "rent")
           actions.push(["ask", bi("भाडेमाफी मागा", "Ask to waive")]);
       }

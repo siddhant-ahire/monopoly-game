@@ -159,7 +159,7 @@ dialog.bank {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
-:is(dialog, #prompt):has(.bank-summary) footer button:nth-child(3) {
+:is(dialog, #prompt):has(.bank-summary) footer button:nth-child(3):last-child {
   grid-column: 1/-1;
   background: none;
   box-shadow: none;

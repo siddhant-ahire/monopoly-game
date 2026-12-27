@@ -10,10 +10,10 @@ function act(g, action, assets = []) {
   assert.deepEqual(transactions(after, after, g), []);
   return transactions(before, after, g);
 }
-test("Receipt · split passing Start and Chance instead of netting the charge", () => {
+test("Receipt · split passing Start and Lucky Draw instead of netting the charge", () => {
   const g = fresh();
   g.players[0].pos = 31;
-  // Roll four to cross Start and land on Chance.
+  // Roll four to cross Start and land on Lucky Draw.
   const before = snapshot(g);
   assert(move(g, ["A", "B"], 0, "roll", 0, (max) => (max === 6 ? 1 : 0)));
   const events = transactions(before, snapshot(g), g);
@@ -55,7 +55,7 @@ test("Receipt · mortgage, repayment, upgrade and police fine", () => {
   g.players[1].pos = 22;
   assert.equal(act(g, "roll")[0].kind, "police");
 });
-test("Receipt · Treasure then acknowledgement does not replay cash on elimination", () => {
+test("Receipt · Mystery Box then acknowledgement does not replay cash on elimination", () => {
   const g = fresh();
   g.players[0] = { pos: 7, cash: 100 };
   const before = snapshot(g);

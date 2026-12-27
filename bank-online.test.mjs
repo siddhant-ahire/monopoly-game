@@ -4,6 +4,7 @@ import { mkdtemp, readFile, writeFile, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+const passes = !!process.env.TEST_PASSES;
 const pilot = !!process.env.TEST_PILOT;
 const rescue = !!process.env.TEST_RESCUE;
 const treasure = !!process.env.TEST_TREASURE;
@@ -18,6 +19,7 @@ for (const file of [
 ])
   await copyFile(file, tmp + "/" + file);
 let engine = await readFile("match.mjs", "utf8");
+if (passes) engine = engine.replace("random = randomInt", "random = () => 0");
 if (pilot) {
   const source = await readFile("pilot.mjs", "utf8");
   await writeFile(
@@ -39,6 +41,11 @@ export function fresh(n){
  g.players[0]={pos:26,cash:${mortgage ? 2700 : 700}}
  g.owners[1]=0;g.owners[2]=0;g.levels[2]=1
  g.phase='buy'
+ if(${passes}){
+   g.players[0]={pos:2,cash:200}
+   g.owners[1]=null;g.owners[6]=0;g.levels[2]=0
+   g.phase='upgrade'
+ }
  if(${pilot}){g.players[0].cash=15000}
  if(${rescue}){g.phase='rescue';g.players[0].cash=-1080}
  return g
@@ -75,6 +82,27 @@ try {
   );
   await guest.fill("#code", await host.innerText("#copy span"));
   await guest.click(".secondary");
+  if (passes) {
+    await host.click("#prompt [data-action=offer]");
+    await host.fill('[aria-label="give passes"]', "5");
+    await host.fill('[aria-label="take cash"]', "400");
+    await host.click(".approve-deal");
+    await guest.getByText("5 rent passes", { exact: true }).waitFor();
+    await guest.click("[data-action=accept]");
+    await host.click("[data-action=upgrade]");
+    await guest.click("#roll");
+    await guest.click("[data-action=ask]");
+    await host.click("[data-action=decline]");
+    await guest.click("[data-action=usePass]");
+    await host.waitForSelector("#roll:enabled");
+    for (const page of [host, guest]) {
+      await page.locator(".player").nth(1).click();
+      await page.getByText(/4 rent passes from Host/).waitFor();
+    }
+    console.log("Upgrade and pass balance synced across both screens");
+    await browser.close();
+    process.exit(0);
+  }
   if (pilot) {
     await host.click("[data-action=buy]");
     await guest.waitForSelector("#roll:enabled");
@@ -127,7 +155,7 @@ try {
           "Host",
           "+₹600",
           "₹15,600",
-          "खजिना",
+          "मिस्ट्री बॉक्स",
           "Bank interest",
         ])
           assert(msg.includes(text), msg);
@@ -142,7 +170,7 @@ try {
     await guest.waitForSelector("#roll:enabled");
     assert.equal(await guest.locator(".receipt").count(), 0);
     console.log(
-      "Host and guest saw Treasure credit. Reload did not replay it.",
+      "Host and guest saw Mystery Box credit. Reload did not replay it.",
     );
     await browser.close();
     process.exit(0);

@@ -279,7 +279,7 @@ for (const size of sizes) {
             play(g, p.cash >= board[p.pos].price ? "buy" : "skip");
             break;
           case "upgrade":
-            play(g, "upgrade");
+            play(g, p.cash >= board[p.pos].price / 2 ? "upgrade" : "skip");
             break;
           case "card":
             play(g, "continue");

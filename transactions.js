@@ -22,7 +22,10 @@ export function transactions(before, after, game) {
   const i = before.turn;
   const balance = after.cash[i];
   const from = before.cash[i];
-  if (game.transfer && before.owners.some((o, n) => o !== after.owners[n])) {
+  if (
+    game.transfer &&
+    (from !== balance || before.owners.some((o, n) => o !== after.owners[n]))
+  ) {
     const { to, give, take } = game.transfer;
     return [
       {

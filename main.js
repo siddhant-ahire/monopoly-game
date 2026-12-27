@@ -9,6 +9,7 @@ import {
   setupBudgets,
   readBudgets,
   boardPicker,
+  upgradeBuyer,
   offerDialog,
   confirmDeal,
   sellDialog,
@@ -24,6 +25,7 @@ import {
   bonusLog,
   atRoundLimit,
   seats,
+  passesFor, redeemPass, passLog,
   rentLevel,
   rentFor,
   completeSet,
@@ -524,6 +526,10 @@ function render(
                 "एकूण संपत्ती " + money(net(i)),
                 "Net worth " + money(net(i)),
               ) +
+              (s.players[i].passes ?? []).map((count, j) =>
+                count && !s.players[j].out
+                  ? para(names[j][0] + " · भाडेमाफी पास " + count, count + " rent passes from " + names[j][1])
+                  : "").join("") +
               portfolio(owned(i), s, i),
           );
       }),
@@ -614,7 +620,7 @@ interact((n) => {
   if (busy || dialog.open || !s?.players.length) return;
   if (n === "roll") roll.click();
   else if (n === "deck")
-    modal(bi("संधी व खजिना", "Chance & Treasure"), deckInfo(0) + deckInfo(1));
+    modal(bi("लकी ड्रॉ व मिस्ट्री बॉक्स", "Lucky Draw & Mystery Box"), deckInfo(0) + deckInfo(1));
   else modal(bi(tiles[n].mr, tiles[n].en), details(n));
 });
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -663,15 +669,64 @@ async function settleRent(i, o, n) {
           "भाडे भरल्यानंतर शिल्लक " + money(remaining),
           "Balance after payment",
         );
-  const ask = human
-    ? !(await choose(
-        bi("भाडे देय आहे", "Rent due"),
+  const count = passesFor(s, i, o);
+  async function decide(declined = false) {
+    const action = await new Promise((resolve) =>
+      modal(
+        declined
+          ? bi("विनंती नाकारली", "Request declined")
+          : bi("भाडे देय आहे", "Rent due"),
         receipt + balance,
-        pay,
-        bi("यावेळी भाडेमाफी मागा", "Request a one-time waiver"),
-      ))
-    : remaining < 2000;
-  if (ask) {
+        [
+          [pay, () => resolve("pay")],
+          ...(count
+            ? [
+                [
+                  bi(
+                    "पास वापरा · " + count,
+                    "Use rent pass · " + count + " left",
+                  ),
+                  () => resolve("pass"),
+                ],
+              ]
+            : []),
+          ...(declined
+            ? []
+            : [
+                [
+                  bi("यावेळी भाडेमाफी मागा", "Request a one-time waiver"),
+                  () => resolve("ask"),
+                ],
+              ]),
+        ],
+        true,
+      ),
+    );
+    if (action === "pass" && redeemPass(s, i, o))
+      log(
+        ...passLog(
+          s,
+          i,
+          o,
+          names.map((pair) => pair[1]),
+        ),
+      );
+    return action;
+  }
+  if (!human && count && redeemPass(s, i, o)) {
+    log(
+      ...passLog(
+        s,
+        i,
+        o,
+        names.map((pair) => pair[1]),
+      ),
+    );
+    return;
+  }
+  const choice = human ? await decide() : remaining < 2000 ? "ask" : "pay";
+  if (choice === "pass") return;
+  if (choice === "ask") {
     log(
       `${fromMr} ने भाडेमाफी मागितली`,
       `${fromEn} requested a waiver of ${fee} at ${tile.en}`,
@@ -708,12 +763,7 @@ async function settleRent(i, o, n) {
       return;
     }
     log(`${toMr} ने विनंती नाकारली`, `${toEn} declined ${fromEn}’s request`, o);
-    if (human)
-      await choose(
-        bi("विनंती नाकारली", "Request declined"),
-        receipt + balance,
-        pay,
-      );
+    if (human && (await decide(true)) === "pass") return;
   }
   tenant.cash -= amount;
   owner.cash += amount;
@@ -772,9 +822,15 @@ async function turn() {
     } else if (rentLevel(s, n) < 3) {
       let v = o == null ? t.price : cost(n),
         act = o == null ? ["खरेदी करा", "Buy"] : ["बांधकाम करा", "Upgrade"];
-      if (human && o == null && p.cash < v) {
-        const { summary, enough, sell, skip, canBorrow, borrow } = offer(s);
-        while (true) {
+      if (human && p.cash < v) {
+        s.pendingPurchase = true;
+        save();
+        while (p.cash < v && rentLevel(s, n) < 3) {
+          const trade = o === i && s.players.some((_, j) => upgradeBuyer(s, j));
+          const { summary, enough, sell, skip, canBorrow, borrow } = offer(
+            s,
+            trade,
+          );
           const action = await new Promise((resolve) =>
             modal(
               title,
@@ -782,13 +838,24 @@ async function turn() {
               [
                 ...(canBorrow ? [[borrow, () => resolve("mortgage")]] : []),
                 ...(enough ? [[sell, () => resolve("sell")]] : []),
+                ...(trade
+                  ? [[bi("व्यवहार", "Trade"), () => resolve("offer")]]
+                  : []),
                 [skip, () => resolve("skip")],
               ],
               true,
             ),
           );
           if (action === "skip") break;
-          if (action === "mortgage") {
+          if (action === "offer") {
+            const deal = await offerDialog(
+              s,
+              names.map((pair) => pair[1]),
+              null,
+              true,
+            );
+            if (deal) await localAction("offer", deal);
+          } else if (action === "mortgage") {
             const choice = await loanDialog(s, true);
             if (!choice) continue;
             localLoan(choice.action, choice.assets);
@@ -798,15 +865,13 @@ async function turn() {
             const credit = sellToBank(s, selection);
             if (credit) log(...saleLog(selection, credit, m, e, tiles));
           }
-          if (p.cash >= v) {
-            s.pendingPurchase = true;
-            save();
-            delete s.pendingPurchase;
-            break;
-          }
+          save();
         }
+        delete s.pendingPurchase;
       }
-      if (
+      if (rentLevel(s, n) >= 3) {
+        log("पूर्ण रंगसंच · स्तर ३", e + " completed the set · Level 3 rent");
+      } else if (
         p.cash >= v &&
         (human
           ? await choose(

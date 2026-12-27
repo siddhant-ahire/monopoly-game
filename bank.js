@@ -11,28 +11,49 @@ import {
 } from "./data";
 import { createElement, Landmark } from "lucide";
 import "./bank.css";
-export function offer(g) {
+export function offer(g, trade = false) {
   const { maximum, price, cash, gap, assets } = funding(g);
+  const upgrade = g.owners[g.players[g.turn].pos] === g.turn;
   const enough = maximum >= price;
   const loanLimit = assets.reduce((sum, n) => sum + principal(g, n), 0);
   const canBorrow = loanLimit >= gap;
-  const message = canBorrow
-    ? bi("तारण ठेवायचे की विकायचे?", "Mortgage or sell properties?")
-    : enough
-      ? bi(
-          "कर्जाची मर्यादा " + money(loanLimit) + " आहे.",
-          "The maximum loan is too small. Sell properties instead?",
-        )
-      : bi(
-          "अपुरे पैसे · आणखी " + money(price - maximum) + " हवे",
-          assets.length
-            ? "Even selling everything leaves you " +
-                money(price - maximum) +
-                " short. Nothing will be sold."
-            : "Insufficient balance. No properties to sell.",
-        );
+  const message = upgrade
+    ? trade
+      ? enough
+        ? bi(
+            "इतर मालमत्ता वापरा किंवा रोख रकमेसाठी व्यवहार करा.",
+            "Fund this upgrade with other properties or a trade for cash.",
+          )
+        : bi(
+            "बांधकामासाठी रोख रकमेचा व्यवहार करा.",
+            "Trade for cash to fund this upgrade.",
+          )
+      : enough
+        ? bi(
+            "बांधकामासाठी इतर मालमत्ता वापरा.",
+            "Use other properties to fund this upgrade.",
+          )
+        : bi(
+            "सध्या पुरेसे पैसे उभे करता येत नाहीत.",
+            "No available funding. Skip this upgrade.",
+          )
+    : canBorrow
+      ? bi("तारण ठेवायचे की विकायचे?", "Mortgage or sell properties?")
+      : enough
+        ? bi(
+            "कर्जाची मर्यादा " + money(loanLimit) + " आहे.",
+            "The maximum loan is too small. Sell properties instead?",
+          )
+        : bi(
+            "अपुरे पैसे · आणखी " + money(price - maximum) + " हवे",
+            assets.length
+              ? "Even selling everything leaves you " +
+                  money(price - maximum) +
+                  " short. Nothing will be sold."
+              : "Insufficient balance. No properties to sell.",
+          );
   const summary = `<section class="bank-summary">
- ${bi("किंमत " + money(price), "Price")}${bi("शिल्लक " + money(cash), "Balance")}${bi("कमी " + money(gap), "Shortfall")}
+ ${upgrade ? bi("बांधकाम " + money(price), "Upgrade cost") : bi("किंमत " + money(price), "Price")}${bi("शिल्लक " + money(cash), "Balance")}${bi("कमी " + money(gap), "Shortfall")}
  </section><div class="bank-question">${message}</div>`;
   return {
     summary,
@@ -40,7 +61,7 @@ export function offer(g) {
     borrow: bi("तारण ठेवा", "Mortgage"),
     enough,
     sell: bi("मालमत्ता विका", "Sell assets"),
-    skip: enough ? bi("पुढे जा", "Skip") : bi("पुढे जा", "Next"),
+    skip: enough || upgrade ? bi("पुढे जा", "Skip") : bi("पुढे जा", "Next"),
   };
 }
 
@@ -60,7 +81,7 @@ export function selectSale(g) {
    })
    .join("")}</div>
  <div class="bank-preview" aria-live="polite"></div>
- <div class="bank-warning">${bi("विक्री कायमची आहे. खरेदीचा निर्णय पुढे घ्या.", "Sales are final. Confirm the purchase separately.")}</div>
+ <div class="bank-warning">${bi("विक्री कायमची आहे. पुढचा निर्णय स्वतंत्रपणे घ्या.", "Sales are final. Confirm the purchase or upgrade separately.")}</div>
  <footer><button id="confirm-sale"></button><button id="cancel-sale">${bi("परत", "Back")}</button></footer>`;
   document.body.append(dialog);
   const confirm = dialog.querySelector("#confirm-sale");
@@ -74,7 +95,7 @@ export function selectSale(g) {
       bi("विक्रीनंतर " + money(cash + credit), "Balance after sale") +
       (credit < gap
         ? bi("अजून " + money(gap - credit) + " हवे", "Still needed")
-        : bi("खरेदीनंतर " + money(credit - gap), "Left after purchase"));
+        : bi("खर्चानंतर " + money(credit - gap), "Left after cost"));
     confirm.disabled = credit < gap;
     confirm.innerHTML = bi(money(credit) + " ला विका", "Confirm sale");
   }
@@ -96,7 +117,7 @@ export function loanDialog(g, purchasing = false, rescue = false) {
   const dialog = document.createElement("dialog");
   const cash = g.players[g.turn].cash;
   const gap = purchasing ? funding(g).gap : 0;
-  const owned = loanAssets(g),
+  const owned = purchasing ? funding(g).assets : loanAssets(g),
     pledged = loanAssets(g, true);
   let finish;
   let repay = !rescue && !purchasing && pledged.length > 0;

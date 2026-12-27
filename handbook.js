@@ -112,15 +112,15 @@ const lessons = [
     Coins,
     "भाडे आणि माफी",
     "Rent and waivers",
-    "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाने नकार दिल्यास भाडे भरावे लागेल. शिल्लक ऋण असल्यास मालमत्ता बँकेला विका, रोख रकमेसाठी व्यवहार करा किंवा तारण ठेवा. पैसे आणि मालमत्ता दोन्ही संपल्यावरच तुम्ही बाद होता.",
-    "Pay the owner or request a waiver for this visit. If declined, pay the rent. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can still play if you own property. With no cash or property left you are out.",
+    "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाचा भाडेमाफी पास असल्यास तो कधी वापरायचा हे तुम्ही ठरवा. नकार मिळाल्यावरही पास वापरता येतो. शिल्लक ऋण असल्यास मालमत्ता बँकेला विका, रोख रकमेसाठी व्यवहार करा किंवा तारण ठेवा. पैसे आणि मालमत्ता दोन्ही संपल्यावरच तुम्ही बाद होता.",
+    "Pay the owner or request a waiver for this visit. You can use one rent pass from that owner, even after a refusal. Paying saves the pass for later. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can still play if you own property. With no cash or property left you are out.",
   ],
   [
     KeyRound,
     "व्यवहार",
     "Trade",
-    "फासे टाकण्यापूर्वी खेळाडू निवडा. दोन्ही बाजूंची कार्डे आणि रोख रक्कम ठरवा. मान्यता मिळाल्यावरच व्यवहार पूर्ण होतो. तारण ठेवलेली कार्डे वापरता येत नाहीत. संगणकाला मिळणारे मूल्य समान किंवा जास्त असल्यास तो व्यवहार मान्य करतो.",
-    "Before rolling choose Trade, a player, and cards or cash on both sides. Only acceptance transfers the assets. Bots accept equal or better value. Mortgaged deeds are excluded.",
+    "फासे टाकण्यापूर्वी खेळाडू निवडा. कार्डे, रोख रक्कम आणि भाडेमाफी पास ठरवा. एक पास देणाऱ्याच्या कोणत्याही मालमत्तेवर एकदा चालतो. बांधकामासाठी पैसे कमी असल्यास व्यवहार करा, इतर मालमत्ता विका किंवा तारण ठेवा. मान्यता मिळाल्यावरच व्यवहार पूर्ण होतो. तारण ठेवलेली कार्डे वापरता येत नाहीत. संगणकाला मिळणारे मूल्य समान किंवा जास्त असल्यास तो व्यवहार मान्य करतो.",
+    "Before rolling choose Trade, a player, and cards, cash or rent passes on either side. Each pass covers one visit to any property of its issuer. Short on an upgrade? Trade for cash, mortgage or sell other properties, then confirm the upgrade. Only acceptance transfers the assets. Bots accept equal or better value. Mortgaged deeds are excluded.",
   ],
   [
     Building2,
@@ -226,8 +226,8 @@ function specials() {
     ],
     [
       Gift,
-      "संधी आणि खजिना",
-      "Chance and Treasure",
+      "लकी ड्रॉ आणि मिस्ट्री बॉक्स",
+      "Lucky Draw and Mystery Box",
       "खालीलपैकी एक कार्ड मिळते. रक्कम लगेच जमा होते किंवा वजा होते.",
       "Draw one random card from the corresponding deck. Its effect is immediate.",
     ],
@@ -235,7 +235,7 @@ function specials() {
     .map(lesson)
     .join(
       "",
-    )}</div><div class="deck-pages">${decks.map((cards, i) => `<section><h4>${i ? bi("खजिना", "Treasure") : bi("संधी", "Chance")}</h4>${cards.map(([m, e, v]) => metric(m, e, (v < 0 ? "−" : "+") + money(Math.abs(v)))).join("")}</section>`).join("")}</div>`;
+    )}</div><div class="deck-pages">${decks.map((cards, i) => `<section><h4>${i ? bi("मिस्ट्री बॉक्स", "Mystery Box") : bi("लकी ड्रॉ", "Lucky Draw")}</h4>${cards.map(([m, e, v]) => metric(m, e, (v < 0 ? "−" : "+") + money(Math.abs(v)))).join("")}</section>`).join("")}</div>`;
 }
 function lesson([symbol, m, e, mr, en]) {
   return `<section>${icon(symbol)}<div><h4>${bi(m, e)}</h4>${bi(mr, en)}</div></section>`;

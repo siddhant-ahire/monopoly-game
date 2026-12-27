@@ -179,7 +179,7 @@ function choose(initial, apply) {
       (lang === "en"
         ? "English"
         : language(lang) +
-          (word(lang, "Treasure") === "Treasure"
+          (word(lang, "Mystery Box") === "Mystery Box"
             ? " names where available"
             : "") +
           " + English") +

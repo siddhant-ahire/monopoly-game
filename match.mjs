@@ -5,6 +5,9 @@ import {
   rollDice,
   bonusLog,
   atRoundLimit,
+  canUpgrade,
+  redeemPass,
+  passLog,
   rentLevel,
   rentFor,
   validDeal,
@@ -74,10 +77,10 @@ export function move(
     trade: ["accept", "reject", "cancel"],
     rescue: ["cashOut", "keep", "mortgage", "offer"],
     buy: ["buy", "skip", "sell", "mortgage"],
-    upgrade: ["upgrade", "skip"],
-    rent: ["pay", "ask"],
+    upgrade: ["upgrade", "skip", "offer", "sell", "mortgage"],
+    rent: ["pay", "ask", "usePass"],
     request: ["waive", "decline"],
-    due: ["pay"],
+    due: ["pay", "usePass"],
     card: ["continue"],
   };
   const authorized = action === "cancel" ? g.turn : actor(g);
@@ -136,11 +139,25 @@ export function move(
   };
   if (action === "offer") {
     if (!validDeal(g, assets)) return false;
+    const upgrading = g.phase === "upgrade";
+    if (
+      upgrading &&
+      (assets.give.cards.includes(p.pos) ||
+        assets.take.cash <= assets.give.cash ||
+        p.cash >= tiles[p.pos].price / 2)
+    )
+      return false;
+    const side = ({ cash, cards, passes }) => ({
+      cash,
+      cards: [...cards],
+      ...(passes ? { passes } : {}),
+    });
     g.deal = {
+      ...(upgrading ? { upgrade: true } : {}),
       ...(g.phase === "rescue" ? { rescue: true } : {}),
       to: assets.to,
-      give: { cash: assets.give.cash, cards: [...assets.give.cards] },
-      take: { cash: assets.take.cash, cards: [...assets.take.cards] },
+      give: side(assets.give),
+      take: side(assets.take),
     };
     g.phase = "trade";
     commit();
@@ -167,8 +184,9 @@ export function move(
         who,
       );
     delete g.deal;
-    g.phase = d.rescue ? "rescue" : "roll";
-    if (d.rescue && action === "accept") finish();
+    g.phase = d.upgrade ? "upgrade" : d.rescue ? "rescue" : "roll";
+    if (action === "accept" && (d.rescue || (d.upgrade && !canUpgrade(g))))
+      finish();
     return true;
   }
   if (action === "keep") {
@@ -185,10 +203,27 @@ export function move(
     if (g.phase === "rescue") finish();
     return true;
   }
+  if (action === "usePass") {
+    if (!redeemPass(g, i, owner)) return false;
+    commit();
+    log(...passLog(g, i, owner, users));
+    finish();
+    return true;
+  }
+  if (
+    action === "upgrade" &&
+    (!canUpgrade(g) || p.cash < tiles[p.pos].price / 2)
+  )
+    return false;
   if (action === "buy" && (owner != null || p.cash < tiles[p.pos].price))
     return false;
   if (action === "mortgage" || action === "repay") {
-    const amount = transactLoan(g, action, assets, g.phase === "buy");
+    const amount = transactLoan(
+      g,
+      action,
+      assets,
+      g.phase === "buy" || g.phase === "upgrade",
+    );
     if (!amount) return false;
     log(...loanLog(action, assets, amount, name, name, tiles, g.edition));
     commit();
@@ -228,11 +263,8 @@ export function move(
         return true;
       }
       if (rentLevel(g, n) < 3) {
-        if (o == null || p.cash >= t.price / 2) {
-          g.phase = o == null ? "buy" : "upgrade";
-          return true;
-        }
-        log(name + " · अपुरे पैसे", name + " has insufficient funds");
+        g.phase = o == null ? "buy" : "upgrade";
+        return true;
       }
     } else if (t.type === "police") {
       p.pos = tiles.length / 4;
@@ -300,12 +332,13 @@ export function removeSeat(g, i, user) {
     g.owners[g.players[g.turn].pos] === i;
   if (g.deal) {
     if (tenantLeft || g.deal.to === i) {
-      g.phase = g.deal.rescue ? "rescue" : "roll";
+      g.phase = g.deal.upgrade ? "upgrade" : g.deal.rescue ? "rescue" : "roll";
       delete g.deal;
     } else g.deal.to = remap(g.deal.to);
   }
   delete g.transfer;
   g.players.splice(i, 1);
+  for (const p of g.players) p.passes?.splice(i, 1);
   g.humans = g.players.length;
   g.owners = g.owners.map((o, k) => {
     if (o === i) {

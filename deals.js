@@ -9,6 +9,7 @@ import {
   debt,
   holdings,
   validDeal,
+  funding,
   saleValue,
   propertyValue,
   rentLevel,
@@ -82,20 +83,34 @@ export function sellDialog(g) {
     },
   );
 }
-export function offerDialog(g, names, online) {
+export function upgradeBuyer(g, j, online) {
+  const p = g.players[j];
+  return j !== g.turn && !p.out && p.cash > 0 && online?.[j] !== false;
+}
+
+export function offerDialog(g, names, online, upgrading = false) {
   const i = g.turn;
   const side = (
     j,
     kind,
   ) => `<fieldset data-side="${kind}" style="--player:${people[j]}">
  <legend>${bi((kind === "give" ? "तुम्ही द्याल" : "तुम्हाला मिळेल") + " · " + names[j], kind === "give" ? "You give" : "You receive")}</legend>
- <label class="deal-price">${bi("रोख · " + money(g.players[j].cash), "Cash available")}<input aria-label="${kind} cash" type="number" min="0" max="${Math.max(0, g.players[j].cash)}" ${g.players[j].cash <= 0 ? "disabled" : ""} step="1" inputmode="numeric" placeholder="${symbol(g.edition?.currency)} 0"></label>
- ${deeds(g, j, holdings(g, j))}</fieldset>`;
+ <label class="deal-price">${bi("रोख · " + money(g.players[j].cash), "Cash available")}<input name="cash" aria-label="${kind} cash" type="number" min="0" max="${Math.max(0, g.players[j].cash)}" ${g.players[j].cash <= 0 ? "disabled" : ""} step="1" inputmode="numeric" placeholder="${symbol(g.edition?.currency)} 0"></label>
+ <label class="deal-price">${bi("भाडेमाफी पास", "Rent passes")}<input name="passes" aria-label="${kind} passes" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+ ${deeds(
+   g,
+   j,
+   holdings(g, j).filter(
+     (n) => !upgrading || j !== i || n !== g.players[i].pos,
+   ),
+ )}</fieldset>`;
   return promptDialog(
     bi("व्यवहार", "Make a trade"),
     bi("प्रस्ताव पाठवा", "Send offer"),
     bi("रद्द करा", "Cancel"),
-    `<label class="deal-price">${bi("व्यवहार कोणाशी?", "Trade with")}<select id="trade-to">${g.players.map((p, j) => (j === i || p.out || online?.[j] === false ? "" : `<option value="${j}">${names[j]}</option>`)).join("")}</select></label>
+    `<label class="deal-price">${bi("व्यवहार कोणाशी?", "Trade with")}<select id="trade-to">${g.players.map((p, j) => (j === i || p.out || online?.[j] === false || (upgrading && !upgradeBuyer(g, j, online)) ? "" : `<option value="${j}">${names[j]}</option>`)).join("")}</select></label>
+ ${upgrading ? bi(money(funding(g).gap) + " कमी", "Upgrade shortfall · " + money(funding(g).gap)) : ""}
+ <p>${bi("एक पास म्हणजे तो देणाऱ्याच्या कोणत्याही मालमत्तेवर एकदा भाडेमाफी. पास कधी वापरायचा ते घेणारा ठरवतो.", "Each pass waives one rent on any property of the giver. The recipient chooses when to use it.")}</p>
  <div class="deal-sides">${side(i, "give")}<div id="trade-request"></div></div>
  <output></output>`,
     (d, submit) => {
@@ -103,7 +118,8 @@ export function offerDialog(g, names, online) {
       const readSide = (kind) => {
         const box = d.querySelector("[data-side=" + kind + "]");
         return {
-          cash: Number(box.querySelector("input[type=number]").value),
+          cash: Number(box.querySelector("[name=cash]").value),
+          passes: Number(box.querySelector("[name=passes]").value),
           cards: selected(box),
         };
       };
@@ -114,16 +130,18 @@ export function offerDialog(g, names, online) {
       });
       const update = () => {
         const deal = read();
-        submit.disabled = !validDeal(g, deal);
+        submit.disabled =
+          !validDeal(g, deal) ||
+          (upgrading && deal.take.cash <= deal.give.cash);
         d.querySelector("output").innerHTML = submit.disabled
-          ? g.players[i].cash < 0
+          ? upgrading || g.players[i].cash < 0
             ? bi(
-                "तारण नसलेले कार्ड द्या आणि रोख रक्कम मागा.",
-                "Offer an unmortgaged card and request cash within the other player's balance.",
+                "कार्ड किंवा भाडेमाफी पास द्या आणि रोख रक्कम मागा.",
+                "Offer a card or rent passes and request cash.",
               )
             : bi(
                 "दोन्ही बाजू निवडा · तारण कार्ड वगळले",
-                "Include at least one card. Mortgaged cards are excluded.",
+                "Choose both sides. Include a card or rent pass. Mortgaged cards are excluded.",
               )
           : bi(
               "तुमची नवीन शिल्लक " +
@@ -148,7 +166,7 @@ export function dealSummary(g, d, names) {
   ]
     .map(
       ([i, side]) =>
-        `<section class="deal-review" style="--player:${people[i]}">${bi(names[i] + " देणार", names[i] + " gives")}<b>${money(side.cash)}</b>${side.cards.map((n) => `<div>${bi(tiles[n].mr, tiles[n].en)}<b>L${g.levels[n]} · ${money(propertyValue(g, n))}</b></div>`).join("")}</section>`,
+        `<section class="deal-review" style="--player:${people[i]}">${bi(names[i] + " देणार", names[i] + " gives")}<b>${money(side.cash)}</b>${side.passes ? bi(side.passes + " भाडेमाफी पास", side.passes + " rent passes") : ""}${side.cards.map((n) => `<div>${bi(tiles[n].mr, tiles[n].en)}<b>L${g.levels[n]} · ${money(propertyValue(g, n))}</b></div>`).join("")}</section>`,
     )
     .join("");
 }
