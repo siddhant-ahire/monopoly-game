@@ -4,6 +4,10 @@ export function boardLink(origin, edition, rows = []) {
   const { id, cc, name, parent } = edition;
   const key = id.split(":")[1];
   const url = new URL("/", origin);
+  if (cc === "WT") {
+    url.searchParams.set("board", key);
+    return url.href;
+  }
   url.searchParams.set("country", cc);
   if (key === cc + ".ALL") return url.href;
 

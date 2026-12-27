@@ -1,5 +1,6 @@
+import { specialBoards, specialBoard, worldMap } from "./special-boards.js";
 import { boardLink } from "./board-link.js";
-import { Globe2, ChevronRight, Share2, Copy, X, createElement } from "lucide";
+import { Globe2, Castle, Sailboat, Swords, Sparkles, ChevronRight, Share2, Copy, X, createElement } from "lucide";
 import { symbol, word } from "./languages.js";
 import "./world.css";
 
@@ -25,7 +26,7 @@ async function get(key) {
 export async function landingBoard(search) {
   const input = new URLSearchParams(search);
   const query = new URLSearchParams();
-  for (const key of ["country", "state", "region", "city"]) {
+  for (const key of ["board", "country", "state", "region", "city"]) {
     for (const value of input.getAll(key)) query.append(key, value);
   }
   if (!query.size) return null;
@@ -99,7 +100,7 @@ export function setupWorld(root, initial, onSelect) {
   function select(e, rows) {
     selectedRows = rows;
     button.edition = e;
-    const name = e ? label(e.name, e.native) : label("Mumbai","मुंबई");
+    const name = e?.id === worldMap.id ? "World Map" : e ? label(e.name, e.native) : label("Mumbai","मुंबई");
     const line = button.querySelector("span");
     line.textContent = name;
     const hint = document.createElement("small");
@@ -120,7 +121,7 @@ export function setupWorld(root, initial, onSelect) {
     const edition = button.edition ?? {
       id: mumbai, cc: "IN", name: "Mumbai", parent: "IN.16",
     };
-    const rows = selectedRows ?? await get(edition.cc).catch(() => []);
+    const rows = selectedRows ?? (edition.cc === "WT" ? [] : await get(edition.cc).catch(() => []));
     if (button.isConnected && (button.edition?.id ?? mumbai) === edition.id)
       shareBoard(edition, rows);
   };
@@ -130,6 +131,7 @@ function choose(initial, apply) {
   dialog.className = "world-dialog";
   dialog.innerHTML = `<form method="dialog">
     <header><div>Choose a board<small>195 countries</small></div><button aria-label="Close" type="button">×</button></header>
+    <div class="special-boards"></div>
     <div class="world-chips"></div>
     <label>Country<select id="world-country"></select></label>
     <label>Search<input type="search" placeholder="Region or city" autocomplete="off"></label>
@@ -149,6 +151,7 @@ function choose(initial, apply) {
     submit = $(".world-apply"),
     share = $(".share-board");
   share.onclick = () => {
+    if (specialBoard(current)) return shareBoard(specialBoard(current), []);
     const item = list.find(row => row[0] === (city.value || region.value));
     if (item) shareBoard({id: current, cc: country.value, parent: item[1], name: item[2]}, list);
   };
@@ -159,6 +162,11 @@ function choose(initial, apply) {
     filtered = [],
     version = 0,
     current;
+  function highlight(id) {
+    for (const chip of dialog.querySelectorAll("[data-board]"))
+      chip.setAttribute("aria-pressed", String(chip.dataset.board === id));
+    dialog.classList.toggle("special-selected", !!specialBoard(id));
+  }
   function status(msg) {
     share.disabled = submit.disabled = true;
     summary.textContent = msg;
@@ -172,6 +180,7 @@ function choose(initial, apply) {
     if (!item) return status("No results");
     const lang = item[4];
     current = country.value + ":" + id;
+    highlight(current);
     const real = current === mumbai ? 36 : item[5];
     summary.textContent =
       item[2] +
@@ -230,6 +239,7 @@ function choose(initial, apply) {
   }
   async function load(id) {
     const request = ++version;
+    highlight();
     list = [];
     search.value = "";
     region.replaceChildren();
@@ -245,11 +255,23 @@ function choose(initial, apply) {
     }
   }
   function jump(key) {
+    const board = specialBoard(key);
+    if (board) {
+      ++version;
+      current = key;
+      country.value = "";
+      list = [];
+      highlight(key);
+      summary.textContent = (board === worldMap ? "World Map" : board.name) +
+        " · " + board.places.length + " " + board.unit + " · English · USD";
+      share.disabled = submit.disabled = false;
+      return;
+    }
     const [cc, id] = key.split(":");
     country.value = cc;
     load(id);
   }
-  country.onchange = () => load();
+  country.onchange = () => { if (country.value) load(); };
   search.oninput = () => filter();
   region.onchange = () => cities();
   city.onchange = preview;
@@ -260,7 +282,7 @@ function choose(initial, apply) {
       key = current;
     status("Loading…");
     try {
-      const edition = key === mumbai ? null : await get(key);
+      const edition = key === mumbai ? null : specialBoard(key) ?? await get(key);
       if (dialog.open && current === key && request === version) {
         apply(edition, list);
         dialog.close();
@@ -270,19 +292,33 @@ function choose(initial, apply) {
     }
   };
   status("Loading…");
+  specialBoards.forEach((board, i) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.dataset.board = board.id;
+    const icon = createElement([Globe2, Castle, Sailboat, Swords, Sparkles][i]);
+    icon.setAttribute("aria-hidden", "true");
+    chip.append(icon, board === worldMap ? "World Map" : board.name);
+    chip.onclick = () => jump(board.id);
+    $(".special-boards").append(chip);
+  });
+  if (specialBoard(initial?.id)) jump(initial.id);
   get("")
     .then((items) => {
       country.replaceChildren(
+        new Option("Select a country", "", false, true),
         ...items.map(([code, name]) => new Option(name, code)),
       );
       for (const [id, title] of featured) {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.textContent = title;
+        chip.dataset.board = id;
         chip.onclick = () => jump(id);
         $(".world-chips").append(chip);
       }
-      jump(initial?.id || mumbai);
+      country.options[0].disabled = true;
+      if (!specialBoard(current)) jump(initial?.id || mumbai);
     })
-    .catch(failed);
+    .catch(() => { if (!specialBoard(current)) failed(); });
 }

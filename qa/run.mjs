@@ -72,7 +72,7 @@ let server;
 try {
   cpSync("world", join(temp,"world"), {recursive:true});
   for (const f of [
-    "world-server.mjs",
+    "world-server.mjs", "special-boards.js",
     "server.mjs",
     "api.mjs",
     "pilot.mjs",

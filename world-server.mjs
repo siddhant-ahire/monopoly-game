@@ -1,3 +1,4 @@
+import { specialBoard } from "./special-boards.js";
 // Immutable country packs are loaded only on demand. Never use client-supplied
 // prices, place lists or language strings for a room.
 import { readFileSync } from "node:fs";
@@ -36,6 +37,7 @@ export function editionFor(id) {
   if (typeof id !== "string" || !/^[A-Z]{2}:[a-zA-Z0-9.]{1,18}$/.test(id))
     return null;
   const [cc, key] = id.split(":");
+  if (cc === "WT") return specialBoard(id) ?? null;
   const data = catalogue(cc)?.data;
   if (!data || !Object.hasOwn(data, key)) return null;
   const [parent, name, native, lang, places] = data[key];
@@ -91,6 +93,11 @@ function namesFor(cc) {
 }
 
 export function resolveBoard(params) {
+  if (params.has("board")) {
+    if (params.getAll("board").length !== 1 ||
+        ["country", "state", "region", "city"].some(k => params.has(k))) return null;
+    return editionFor("WT:" + params.get("board").toLowerCase());
+  }
   const country = normalize(params.get("country") ?? "");
   const state = normalize(params.get("state") ?? params.get("region") ?? "");
   const city = normalize(params.get("city") ?? "");

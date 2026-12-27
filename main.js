@@ -1,3 +1,4 @@
+import { worldMap } from "./special-boards.js";
 import { word, symbol } from "./languages.js";
 import { pickerHTML, setupWorld, landingBoard } from "./world-picker.js";
 import { bilingual as bi } from "./data.js";
@@ -97,16 +98,7 @@ const avatar = (
 <path d="M14 21v2m12-2v2m-9 4q3 3 6 0" fill="none" stroke="#241926" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 // The lobby is a display-only board. Room creation sends only the picker's ID.
 if (!solo) {
-  viewBoard({ edition: {
-    id: "preview", lang: "en", name: "World", native: "World Tycoon",
-    currency: "INR", cc: "IN",
-    places: [
-      "Tokyo", "Paris", "Delhi", "London", "New York", "Sydney",
-      "Lisbon", "Singapore", "Kyoto", "Berlin", "Vancouver", "Rome",
-      "Cape Town", "San Francisco", "Rio", "Seoul", "Pune", "Dubai",
-      "Toronto", "Hong Kong", "Barcelona", "Chennai", "Cairo", "Beijing",
-    ].map(name => [name]),
-  }});
+  viewBoard({ edition: { ...worldMap, id: "preview", native: "World Tycoon", currency: "INR" } });
 }
 const sounds = gameSounds();
 const { tone } = sounds;

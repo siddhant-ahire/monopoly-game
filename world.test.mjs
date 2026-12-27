@@ -73,6 +73,8 @@ try {
 
   const ad = await page(1360);
   for (const [query, id, brand] of [
+    ["board=world", "WT:world", "World Tycoon"],
+    ["board=anime", "WT:anime", "Anime All-Stars Tycoon"],
     ["city=London", "GB:2643743", "London Tycoon"],
     ["city=Tokyo&utm_source=ad", "JP:1850147", "Tokyo Tycoon"],
     ["country=China", "CN:CN.ALL", "China Tycoon"],
@@ -118,6 +120,11 @@ try {
   await ad.close();
   const p = await page(1360, true);
   for (const [name, id] of [
+    ["World Map", "WT:world"],
+    ["Iron Crowns", "WT:crowns"],
+    ["Corsair Isles", "WT:tides"],
+    ["Ninja Clans", "WT:ninja"],
+    ["Anime All-Stars", "WT:anime"],
     ["Pune", "IN:1259229"],
     ["Beijing", "CN:1816670"],
     ["New York City", "US:5128581"],
@@ -159,6 +166,15 @@ try {
     assert.match(await q.innerText("#logo"), /MUMBAI TYCOON/i);
     await checkHome(q);
   }
+  await select(a, "World Map");
+  await a.click(".world-picker");
+  await a.waitForSelector('[data-board="WT:world"][aria-pressed="true"]');
+  await shot(a, "map-picker");
+  await a.click(".world-dialog .share-board");
+  assert.equal(await a.inputValue(".board-link textarea"), root + "/?board=world");
+  await a.click(".board-link .close");
+  await a.click(".world-apply");
+  await select(a, "Mumbai");
   await b.click(".world-picker");
   await b.selectOption("#world-country", "GB");
   await b.waitForSelector('#world-region option[value="GB.ENG"]', {state:"attached"});

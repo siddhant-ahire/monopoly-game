@@ -12,7 +12,7 @@ FROM node:22-alpine
 WORKDIR /app
 
 COPY --from=build /app/dist ./dist
-COPY package.json data.js languages.js server.mjs api.mjs pilot.mjs match.mjs world-server.mjs ./
+COPY package.json data.js languages.js server.mjs api.mjs pilot.mjs match.mjs world-server.mjs special-boards.js ./
 COPY world ./world
 
 RUN mkdir -p /accounts && chown node:node /accounts

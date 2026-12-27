@@ -15,7 +15,7 @@ test(
     t.after(() => rm(dir, { recursive: true, force: true }));
     process.env.GAME_DATA = dir;
     for (const f of [
-      "api.mjs", "languages.js", "world-server.mjs",
+      "api.mjs", "languages.js", "world-server.mjs", "special-boards.js",
       "match.mjs",
       "data.js",
       "pilot.mjs",

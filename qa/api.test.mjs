@@ -217,6 +217,23 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
     assert.equal((await b.post("session")).room, undefined);
     await d.post("join", { code }, 404);
   });
+  await t.test("Special editions sync to guests using the server roster", async () => {
+    await a.post("create", { edition: "WT:unknown" }, 400);
+    for (const id of ["world", "crowns", "tides", "ninja", "anime"]) {
+      const edition = "WT:" + id;
+      const { code } = await a.post("create", { edition, size: 12 });
+      const read = await a.events();
+      await read();
+      await b.post("join", { code });
+      const host = await a.post("session");
+      const guest = await b.post("session");
+      assert.equal(host.edition.id, edition);
+      assert.equal(host.edition.places.length, 36);
+      assert.deepEqual(guest.edition, host.edition);
+      await a.post("leave", { code });
+      await read("ended");
+    }
+  });
   await t.test(
     "Ten concurrent players share a 12 × 12 board and synchronize their first roll",
     async () => {
