@@ -173,14 +173,6 @@ try {
   if (pilot) {
     await host.click("[data-action=buy]");
     await guest.waitForSelector("#roll:enabled");
-    const vote = host.locator('[data-bot-seat="1"]');
-    await vote.click();
-    await guest.waitForSelector("#roll:disabled");
-    await guest.locator("#bot-votes .bot-active").waitFor();
-    assert.equal(await guest.locator("#bot-votes button").count(), 0);
-    await host.locator("#bot-votes .bot-active button").click();
-    await guest.waitForSelector("#roll:enabled");
-    console.log("Mobile bot vote, action lock and unanimous restore verified");
     const url = guest.url();
     await guest.goto("about:blank");
     await host.getByText(/Offline · Auto Pilot in/).waitFor();
@@ -196,6 +188,14 @@ try {
     await host.waitForSelector("#make-trade");
     assert.equal(await host.locator("#away>div").count(), 0);
     console.log("Offline guest rolled, paid rent and reconnected");
+    await guest.locator('[data-bot-seat="0"]').click();
+    await host.locator("#bot-votes .bot-active").waitFor();
+    assert.equal(await host.locator("#bot-votes button").count(), 0);
+    assert.equal(await guest.locator("#away").getByText(/Auto Pilot in/).count(), 0);
+    await guest.waitForSelector("#roll:enabled", { timeout: 12000 });
+    await guest.locator("#bot-votes .bot-active button").click();
+    await host.locator("#bot-votes .bot-active").waitFor({ state: "detached" });
+    console.log("Voted host played without countdown and control was restored");
     await browser.close();
     process.exit(0);
   }

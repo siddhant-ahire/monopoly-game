@@ -180,7 +180,7 @@ function broadcast(r, connectingSeat) {
       pilot: r.pilot
         ? {
             seat: r.pilot.seat,
-            running: r.pilot.running,
+            running: r.pilot.running || !!ballots[r.pilot.seat]?.automated,
             remaining: Math.max(0, r.pilot.due - now),
           }
         : null,

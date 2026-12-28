@@ -20,7 +20,7 @@ For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm 
 
 Once all seats have connected, other players can continue while someone is offline. If an absent player needs to act, the server waits 15 seconds, then runs their turn with normal dice, bonus rolls, cards and rent. Rejoining restores control at the next unresolved decision. If all remaining players are offline the match pauses.
 
-Online turns have no time limit. While waiting for an online player, use **Vote for bot** in the room panel. All other active human players must agree, including temporarily disconnected players. Partial votes expire if the player acts. The bot starts after 15 seconds and stays through reconnects. Use **Vote to restore** for a separate unanimous vote. Bots and eliminated players cannot vote.
+Online turns have no time limit. While waiting for an online player, use **Vote for bot** in the room panel. All other active human players must agree, including temporarily disconnected players. Partial votes expire if the player acts. The bot starts immediately on each turn and stays through reconnects. Use **Vote to restore** for a separate unanimous vote. Bots and eliminated players cannot vote.
 
 Auto Pilot keeps ₹1,000 in reserve for purchases and upgrades. It pays rent in full, declines waiver requests and covers deficits with mortgages before bank sales. Trading requires both players online. Pending offers survive a short reconnect and expire without a transfer after the countdown. After five consecutive offline turns the host can choose **Remove** next to the guest’s name. Their properties return to the bank. Reconnecting resets the counter.
 

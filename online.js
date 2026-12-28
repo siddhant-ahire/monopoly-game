@@ -312,7 +312,7 @@ export async function online({ render, motion, results, previewBoard, landing })
         row.append(label);
         box.append(row);
         const rounds = offlineRounds[j];
-        if (pilot?.seat === j && !pilot.running) {
+        if (!bot && pilot?.seat === j && !pilot.running) {
           const deadline = performance.now() + pilot.remaining;
           const update = () => {
             const seconds = Math.max(
@@ -321,7 +321,7 @@ export async function online({ render, motion, results, previewBoard, landing })
             );
             label.innerHTML = bi(
               name + " · " + seconds + " सेकंदांत स्वयंचलित खेळ",
-              (bot ? "Bot" : "Offline") + " · Auto Pilot in " + seconds + "s",
+              "Offline · Auto Pilot in " + seconds + "s",
             );
           };
           update();

@@ -165,7 +165,8 @@ export function syncPilot(r, now = Date.now()) {
     away,
     rev: g.rev,
     running,
-    due: now + (running ? stepDelay : grace),
+    // Only involuntary disconnects need time to reconnect.
+    due: now + (running ? stepDelay : bot(r, i) ? 0 : grace),
   };
 }
 

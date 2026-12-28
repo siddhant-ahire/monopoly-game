@@ -135,7 +135,9 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
     assert.equal(partial.pilot, null);
     await d.post("pilotVote", body);
     const bot = await host("state", s => s.ballots[0].automated);
-    assert.equal(bot.pilot.remaining, 15000);
+    assert.equal(bot.pilot.remaining, 0);
+    assert.equal(bot.pilot.running, true);
+    await host("state", s => s.game.rev > 0);
     assert.equal(bot.ballots[0].votes.length, 0);
     await a.post("move", { code, rev: 0, action: "roll" }, 409);
     const again = await a.events();
@@ -144,12 +146,11 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
     await a.post("pilotVote", restore, 409);
     await b.post("pilotVote", restore);
     await c.post("pilotVote", restore);
-    assert((await again("state", s => s.ballots[0].votes.length === 2)).pilot);
+    assert((await again("state", s => s.ballots[0].votes.length === 2)).ballots[0].automated);
     await d.post("pilotVote", restore);
-    const restored = await again("state", s => !s.pilot);
-    assert(!restored.ballots[0].automated);
+    const restored = await again("state", s => !s.ballots[0]?.automated);
+    assert(!restored.pilot);
     await b.post("pilotVote", body, 409);
-    await a.post("move", { code, rev: 0, action: "roll" });
     await a.post("leave", { code });
   });
   let code, host, guest;

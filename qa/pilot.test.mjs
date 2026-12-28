@@ -177,7 +177,7 @@ function cast(r, who, enable = true) {
   });
 }
 
-test("No online timeout, then 15 seconds after unanimity, restore votes survive bot moves", () => {
+test("No online timeout, immediate play after unanimity, restore votes survive bot moves", () => {
   const r = room();
   r.streams[1] = true;
   syncPilot(r, 0);
@@ -190,18 +190,39 @@ test("No online timeout, then 15 seconds after unanimity, restore votes survive 
   assert(!playMove(r, 1, "roll", 0));
   assert(cast(r, 0, false));
   r.streams[1] = null;
-  syncPilot(r, 1000);
+  syncPilot(r, 100);
   r.streams[1] = true;
-  syncPilot(r, 12000);
-  assert(!tickPilot(r, 15099));
-  step(r);
+  syncPilot(r, 100);
+  assert.equal(r.pilot.due, 100);
+  assert(tickPilot(r, 100, () => 0));
+  syncPilot(r, 100);
+  assert.equal(r.pilot.due, 1900);
   assert.equal(r.game.phase, "buy");
   assert.deepEqual(ballotState(r)[1].votes, ["Host"]);
   assert(!playMove(r, 1, "buy", r.game.rev));
   assert(cast(r, 2, false));
-  syncPilot(r, 15200);
+  syncPilot(r, 101);
   assert(!tickPilot(r, 30000));
   assert(playMove(r, 1, "buy", r.game.rev));
+});
+
+test("Voted bots start later turns immediately while offline humans still get 15 seconds", () => {
+  const r = room();
+  r.streams[1] = true;
+  syncPilot(r, 0);
+  assert(cast(r, 0) && cast(r, 2));
+  syncPilot(r, 0);
+  step(r);
+  step(r);
+  assert.equal(r.game.turn, 2);
+  r.streams[2] = null;
+  syncPilot(r, 2000);
+  assert.equal(r.pilot.due, 17000);
+  r.game.round++;
+  r.game.turn = 1;
+  syncPilot(r, 25000);
+  assert.equal(r.pilot.due, 25000);
+  assert(tickPilot(r, 25000, () => 0));
 });
 
 test("Acting clears pending votes, eliminated players do not vote", () => {
