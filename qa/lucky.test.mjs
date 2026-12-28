@@ -17,10 +17,12 @@ test("11 vs 11 rerolls for places 1 and 2 only, even if both then score below 8"
   assert(luckyRoll(draw, 0, 9, 200, (() => {let v=5; return () => v--;})()));
   assert(!luckyRoll(draw, 0, 9, 201));
   assert(!luckyRoll(draw, 5, 9, 201));
-  assert.equal(advanceLucky(draw, 9, 8099).phase, "roll");
+  assert.equal(draw.due, 60100);
+  assert.equal(advanceLucky(draw, 9, 60099).phase, "roll");
   const tie = wave(draw, [5,6,4,4,2,3]);
   assert.deepEqual(tie.groups, [[0,1],[2],[3]]);
-  assert(!luckyRoll(tie, 2, 9, 8200));
+  assert.equal(tie.due - draw.due, 60000);
+  assert(!luckyRoll(tie, 2, 9, draw.due + 100));
   const tieAgain = wave(tie, [1,2,2,1]);
   assert.deepEqual(tieAgain.groups, tie.groups);
   const result = wave(tieAgain, [1,2,3,4]);

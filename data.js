@@ -63,11 +63,12 @@ export function rollDice(size, random) {
   const dice = Array.from({ length: diceCount(size) }, () => random(6) + 1);
   return { dice, steps: diceTotal(dice), bonus: dice.every((v) => v === 6) };
 }
+export const luckyRollMs = 60_000;
 // Each group owns a contiguous range of ranks. A tie-break can only
 // subdivide that range, even when the new roll is lower than another group's.
 export function luckyRound(groups, now, round = 1) {
   return {
-    groups, round, phase: "roll", due: now + 8000,
+    groups, round, phase: "roll", due: now + luckyRollMs,
     dice: Array(groups.flat().length).fill(null),
     history: groups.flat().map(() => []),
   };

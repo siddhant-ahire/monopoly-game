@@ -77,8 +77,8 @@ const lessons = [
     Dices,
     "लकी डाइस",
     "Lucky Dice",
-    "ऑफलाइन खेळात प्रत्येकाने आळीपाळीने फासे टाका. संगणक आपोआप खेळतो. ऑनलाइन खोली भरल्यावर सर्वांनी फासे टाका. ८ सेकंदांत न टाकल्यास फासे आपोआप पडतील. सर्वाधिक गुण मिळवणारा प्रथम खेळतो. बरोबरी झालेल्यांनीच पुन्हा फासे टाकावेत. इतरांचा क्रम बदलत नाही. या फेरीत गोटी पुढे जात नाही व बोनस मिळत नाही.",
-    "Lucky Dice is the default. Offline, pass the device to the named player. Bots roll automatically. Each player has 8 seconds before auto-roll. Highest total starts. Only tied players reroll for their places until every rank is fixed. No movement or bonuses apply. Players who join after the draw go last. Choose Seat order offline or Join order online to start with Player 1.",
+    "ऑफलाइन खेळात प्रत्येकाने आळीपाळीने फासे टाका. संगणक आपोआप खेळतो. ऑनलाइन खोली भरल्यावर सर्वांनी फासे टाका. एका मिनिटात न टाकल्यास फासे आपोआप पडतील. सर्वाधिक गुण मिळवणारा प्रथम खेळतो. बरोबरी झालेल्यांनीच पुन्हा फासे टाकावेत. इतरांचा क्रम बदलत नाही. या फेरीत गोटी पुढे जात नाही व बोनस मिळत नाही.",
+    "Lucky Dice is the default. Offline, pass the device to the named player. Bots roll automatically. Each player has one minute before auto-roll. Highest total starts. Only tied players reroll for their places until every rank is fixed. No movement or bonuses apply. Players who join after the draw go last. Choose Seat order offline or Join order online to start with Player 1.",
   ],
   [
     Trophy,

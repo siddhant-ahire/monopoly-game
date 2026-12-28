@@ -1,4 +1,4 @@
-import { bilingual as bi, people, diceTotal, luckyRoll, advanceLucky } from "./data.js";
+import { bilingual as bi, people, diceTotal, luckyRollMs, luckyRoll, advanceLucky } from "./data.js";
 import { createElement, Dices, Trophy } from "lucide";
 import "./lucky.css";
 
@@ -118,7 +118,7 @@ export function offlineDraw(game, users, show, save, finish) {
       const seat = waiting();
       if (seat >= 0 && (clicked || now >= draw.due)) {
         luckyRoll(draw, seat, game.size, now, random);
-        if (draw.phase === "roll") draw.due = now + 8000;
+        if (draw.phase === "roll") draw.due = now + luckyRollMs;
       }
     }
     save();

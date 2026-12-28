@@ -79,7 +79,13 @@ try {
   await a.click("#lucky-roll");
   await b.waitForSelector('#lucky [data-seat="0"] strong');
   await b.click("#lucky-roll");
-  await a.waitForSelector('#lucky[data-phase=result]', { timeout: 65000 });
+  // Roll tied scores again without waiting for the one-minute auto-roll.
+  while (true) {
+    await a.waitForSelector('#lucky[data-phase=result], #lucky-roll');
+    if (await a.locator('#lucky[data-phase=result]').count()) break;
+    await a.click("#lucky-roll");
+    await b.click("#lucky-roll");
+  }
   await a.locator("#lucky").screenshot({path: process.env.SHOTS + "/lucky-mobile.png"});
   const order = await a.locator("#lucky li").evaluateAll(nodes => nodes.map(n => Number(n.dataset.seat)));
   const first = [a,b][order[0]], last = [a,b][order[1]];

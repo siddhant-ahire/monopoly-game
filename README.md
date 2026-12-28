@@ -18,9 +18,9 @@ For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm 
 
 ## Lucky Dice
 
-Offline, choose **Lucky Dice** in New game settings or tap the Lucky Dice button on a fresh board. Each local human gets eight seconds to roll on the shared screen. Bots roll automatically. Reloading resumes the draw or the saved order. Choose **Seat order** for the original sequence.
+Offline, choose **Lucky Dice** in New game settings or tap the Lucky Dice button on a fresh board. Each local human gets one minute to roll on the shared screen. Bots roll automatically. Reloading resumes the draw or the saved order. Choose **Seat order** for the original sequence.
 
-New online rooms default to Lucky Dice. Once all seats connect, everyone can roll for their place in the turn order. The server rolls for anyone still waiting after eight seconds. Higher totals go first. Each tied group rerolls independently until its ranks are settled. These rolls never move pieces or award bonuses. Ranks stay fixed across rounds and reconnects. Late arrivals play last. Choose **Join order** for the original host-first rules.
+New online rooms default to Lucky Dice. Once all seats connect, everyone can roll for their place in the turn order. The server rolls for anyone still waiting after one minute. Higher totals go first. Each tied group rerolls independently until its ranks are settled. These rolls never move pieces or award bonuses. Ranks stay fixed across rounds and reconnects. Late arrivals play last. Choose **Join order** for the original host-first rules.
 
 ## Auto Pilot in online rooms
 
