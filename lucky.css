@@ -57,21 +57,6 @@
   padding:1px 4px; border-radius:6px; background:#15365f; color:white;
   font:700 11px Outfit,sans-serif;
 }
-#lucky-results {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 7px 10px;
-  margin: 0 0 9px;
-  border-radius: 12px;
-  background: #e6f1ff;
-  color: #185bb8;
-  font-size: 15px;
-}
-#lucky-results svg { width: 20px; height: 20px; }
-#lucky-results small { font-size: 12px; color: inherit; }
 #lucky[data-phase=result] { overflow: hidden; }
 #lucky[data-phase=result][open] { display: flex; flex-direction: column; }
 #lucky[data-phase=result] ol { overflow-y: auto; min-height: 0; }

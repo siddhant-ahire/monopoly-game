@@ -433,8 +433,6 @@ export async function online({ render, motion, results, previewBoard, landing })
           : null;
       render(g, users, seat, bankAction, online);
       showLucky(latest);
-      const review = $("#lucky-results");
-      if (review) review.onclick = () => showLucky({ ...latest, review: true });
       roll.hidden = false;
       roll.disabled = true;
       prompt.hidden = true;

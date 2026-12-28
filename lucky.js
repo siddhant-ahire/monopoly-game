@@ -18,10 +18,10 @@ export function luckyPanel(post) {
   let timer, previous = "";
 
   let seenResult = false;
-  return ({ opening, users, seat, code, local = false, game, review = false, onClose }) => {
+  return ({ opening, users, seat, code, local = false, game, onClose }) => {
     const dismissed = code && "lucky-dismissed:" + code + ":" + users[seat];
     if (!opening && game?.luckyResult) {
-      if (!review && (seenResult || (dismissed && sessionStorage.getItem(dismissed)))) return;
+      if (seenResult || (dismissed && sessionStorage.getItem(dismissed))) return;
       seenResult = true;
       opening = game.luckyResult;
       seat = opening.users.indexOf(users[seat]);

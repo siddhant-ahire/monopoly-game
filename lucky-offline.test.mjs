@@ -37,6 +37,7 @@ try {
   await page.locator("#lucky").screenshot({path: process.env.SHOTS + "/lucky-offline.png"});
   await page.waitForTimeout(3800);
   assert(await page.isVisible("#lucky-close"));
+  assert.match(await page.locator("#lucky .lucky-name small").first().innerText(), /6 → 4/);
   await page.click("#lucky-close");
   await page.waitForSelector("#roll:enabled");
   const seats = () => page.locator("#players .player").evaluateAll(nodes => nodes.map(n => +n.dataset.seat));
@@ -53,9 +54,7 @@ try {
   await page.waitForSelector('.player.active[data-rank="#1"]');
   assert.equal((await state()).turn, 1);
   assert.equal(await page.locator("#lucky[open]").count(), 0);
-  await page.click("#lucky-results");
-  assert.match(await page.locator("#lucky .lucky-name small").first().innerText(), /6 → 4/);
-  await page.click("#lucky-close");
+  assert.equal(await page.locator("#lucky-results").count(), 0);
   await page.getByLabel("सेटिंग्ज Settings").click();
   await page.selectOption("#total", "2");
   await page.selectOption("#human", "1");
@@ -74,11 +73,12 @@ try {
   game.order = [1,2,3,4,5,6,7,0,8,9];
   game.humans = 10;
   game.players = game.order.map((_, i) => ({...game.players[0], nickname: "Seat" + i}));
-  game.luckyResult = {phase:"result", round:1, due:null, users:game.players.map(p=>p.nickname),
+  delete game.luckyResult;
+  game.opening = {phase:"result", round:1, due:null, users:game.players.map(p=>p.nickname),
     groups:game.order.map(i=>[i]), dice:game.players.map(()=>[3]), history:game.players.map(()=>[])};
   await page.evaluate(g => localStorage["mum-v1"] = JSON.stringify(g), game);
   await page.reload();
-  await page.click("#lucky-results");
+  await page.waitForSelector("#lucky-close");
   assert.deepEqual(await seats(), game.order);
   assert.equal(await page.locator("#lucky li").count(), 10);
   assert(await page.locator("#lucky-close").evaluate(el=>el.getBoundingClientRect().bottom <= innerHeight));
@@ -96,7 +96,7 @@ try {
   await page.locator("#board").screenshot({path: process.env.SHOTS + "/start-ten.png"});
   await page.locator("#players .player").nth(7).click();
   assert.match(await page.innerText("dialog[open] h2"), /Seat0/);
-  delete game.luckyResult;
+  delete game.opening;
   delete game.order;
   game.opening = {phase:"roll", round:2, due:Date.now()+60000,
     groups:[[7,8],[0,1,2],[3,4],[5],[6],[9]],

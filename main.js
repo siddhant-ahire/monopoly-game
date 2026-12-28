@@ -517,9 +517,6 @@ function render(
         : "Classic · " + s.round,
     ) +
     "</b></h3>" +
-    (s.luckyResult
-      ? '<button id="lucky-results">' + icon(Dices) + bi("लकी डाइस निकाल", "Lucky Dice results") + '</button>'
-      : "") +
     (coupons ? `<div class="finance-bar voucher-bar">
       ${skipVouchers ? '<button data-coupon="skipRoll">' + bi("चाल वगळा × " + skipVouchers, "Skip Roll × " + skipVouchers) + "</button>" : ""}
       ${upgradeVouchers ? '<button data-coupon="freeUpgrade">' + bi("मोफत स्तरवाढ × " + upgradeVouchers, "Free upgrade × " + upgradeVouchers) + "</button>" : ""}
@@ -596,11 +593,6 @@ function render(
       const choice = await loanDialog(s);
       if (choice) bankAction(choice.action, choice.assets);
     };
-  const review = $("#lucky-results");
-  if (solo && review) review.onclick = () => {
-    showLucky ??= luckyPanel(() => rollLucky());
-    showLucky({ game: s, users: s.luckyResult.users, seat: -1, review: true });
-  };
   for (const button of document.querySelectorAll("#players .player")) {
     const i = Number(button.dataset.seat);
     if (seat === i) button.classList.add("self");

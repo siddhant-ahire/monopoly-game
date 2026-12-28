@@ -104,9 +104,7 @@ try {
   await b.waitForSelector(".player[data-rank]");
   assert.equal(await b.locator(".player").nth(0).getAttribute("data-rank"), "#1");
   assert(!await b.isVisible("#lucky-close"));
-  await b.click("#lucky-results");
-  assert.deepEqual(await b.locator("#lucky li").evaluateAll(nodes=>nodes.map(n=>+n.dataset.seat)), order);
-  await b.click("#lucky-close");
+  assert.equal(await b.locator("#lucky-results").count(), 0);
   assert.match(await b.locator('.player[data-seat="1"] strong').innerText(), /₹5,000/);
   console.log(
     "Custom cash, offline bots, reload, validation and both online clients passed",
