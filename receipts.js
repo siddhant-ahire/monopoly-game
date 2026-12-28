@@ -137,7 +137,7 @@ export function receipts(avatar, names, solo, playSound) {
     playSound(kind, rows, seat);
     if (tray.showPopover && !tray.matches(":popover-open")) tray.showPopover();
     for (const { i, to, from } of rows) {
-      const player = document.querySelectorAll(".player")[i];
+      const player = document.querySelector(`#players .player[data-seat="${i}"]`);
       if (player && !matchMedia("(prefers-reduced-motion: reduce)").matches)
         player.animate(
           [
@@ -149,7 +149,7 @@ export function receipts(avatar, names, solo, playSound) {
     }
     if (plus && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setTimeout(() => {
-        const player = document.querySelectorAll(".player")[rows[0].i];
+        const player = document.querySelector(`#players .player[data-seat="${rows[0].i}"]`);
         if (el.isConnected && player)
           flyDeed(tray, el, player, places[0], kind === "buy");
       }, 560);

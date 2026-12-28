@@ -29,7 +29,7 @@ test("11 vs 11 rerolls for places 1 and 2 only, even if both then score below 8"
   assert.equal(result.phase, "result");
   assert.deepEqual(result.history, [[11,3],[11,3],[],[]]);
   assert.deepEqual(result.groups.flat(), [1,0,2,3]);
-  assert.equal(advanceLucky(result, 9, result.due), null);
+  assert.equal(advanceLucky(result, 9, 999999), result);
 });
 
 test("10 players on a small board resolve multiple and nested ties independently", () => {

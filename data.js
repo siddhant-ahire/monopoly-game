@@ -86,12 +86,11 @@ export function luckyRoll(draw, seat, size, now, random) {
 }
 
 export function advanceLucky(draw, size, now, random) {
-  if (now < draw.due) return draw;
+  if (draw.phase === "result" || now < draw.due) return draw;
   if (draw.phase === "roll") {
     for (const i of draw.groups.flat()) luckyRoll(draw, i, size, now, random);
     return draw;
   }
-  if (draw.phase === "result") return null;
   const groups = draw.groups.flatMap(group => {
     if (group.length === 1) return [group];
     const scores = new Map();
@@ -103,7 +102,7 @@ export function advanceLucky(draw, size, now, random) {
     return [...scores.keys()].sort((a, b) => b - a).map(score => scores.get(score));
   });
   if (groups.every(group => group.length === 1))
-    return { ...draw, groups, phase: "result", due: now + 3500 };
+    return { ...draw, groups, phase: "result", due: null };
   const next = luckyRound(groups, now, draw.round + 1);
   for (const group of groups) {
     for (const seat of group) {
@@ -113,6 +112,13 @@ export function advanceLucky(draw, size, now, random) {
     }
   }
   return next;
+}
+
+// Preserve the original scoreboard even if seats change later.
+export function recordLucky(game, draw, users) {
+  game.luckyResult = { ...draw, users: [...users] };
+  game.order = draw.groups.flat();
+  game.turn = game.order[0];
 }
 
 // Seat indices still identify the host, assets, budgets and connections.

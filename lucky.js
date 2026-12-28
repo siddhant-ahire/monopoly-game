@@ -1,4 +1,4 @@
-import { bilingual as bi, people, diceTotal, luckyRollMs, luckyRoll, advanceLucky } from "./data.js";
+import { bilingual as bi, people, diceTotal, luckyRollMs, luckyRoll, advanceLucky, recordLucky } from "./data.js";
 import { createElement, Dices, Trophy } from "lucide";
 import "./lucky.css";
 
@@ -17,7 +17,16 @@ export function luckyPanel(post) {
   document.body.append(panel);
   let timer, previous = "";
 
-  return ({ opening, users, seat, code, local = false }) => {
+  let seenResult = false;
+  return ({ opening, users, seat, code, local = false, game, review = false, onClose }) => {
+    const dismissed = code && "lucky-dismissed:" + code + ":" + users[seat];
+    if (!opening && game?.luckyResult) {
+      if (!review && (seenResult || (dismissed && sessionStorage.getItem(dismissed)))) return;
+      seenResult = true;
+      opening = game.luckyResult;
+      seat = opening.users.indexOf(users[seat]);
+      users = opening.users;
+    }
     if (!opening) {
       clearInterval(timer);
       panel.close();
@@ -27,22 +36,27 @@ export function luckyPanel(post) {
     const { round, phase, groups, dice, remaining, due } = opening;
     const final = phase === "result";
     const key = [round, phase, due, dice].join("|");
-    if (key === previous) return;
+    if (key === previous && panel.open) return;
     previous = key;
     clearInterval(timer);
     const title = final ? bi("खेळाचा क्रम", "Playing order")
       : round > 1 ? bi("बरोबरी · " + (round - 1), "Tie-breaker " + (round - 1))
       : bi("लकी डाइस", "Lucky Dice");
+    const playoff = round > 1 && !final;
+    const pending = groups.filter(g => g.length > 1 && g.some(i => !dice[i]));
     const hint = final ? bi(users[groups[0][0]] + " प्रथम खेळतील", users[groups[0][0]] + " goes first")
+      : playoff && pending.length > 1 && !local
+        ? bi("प्रत्येक गट एकाच वेळी खेळू शकतो", "Groups roll at the same time, each for its own places.")
       : round > 1 ? bi("फक्त बरोबरी झालेले खेळाडू पुन्हा फासे टाकतील", "Only tied players roll again. Other ranks are locked.")
       : bi("सर्वाधिक गुण मिळवणारा प्रथम खेळेल", "Highest roll goes first. This roll won’t move you.");
     const canRoll = phase === "roll" && seat >= 0 && !dice[seat];
-    let rank = 1;
+    let rank = 1, match = 0;
     const rows = groups.map(group => {
       const locked = group.length === 1;
       const place = locked ? "#" + rank : round > 1 ? rank + "–" + (rank + group.length - 1) : "";
       rank += group.length;
-      return group.map(i => {
+      const active = playoff && !locked && canRoll && group.includes(seat);
+      const rows = group.map(i => {
         const values = dice[i];
         const scores = opening.history[i];
         const prior = scores.length
@@ -55,24 +69,52 @@ export function luckyPanel(post) {
           : '<span class="lucky-wait">•••</span>';
         return '<li style="--seat:' + people[i] + '" class="' +
           (locked ? "locked" : tied ? "tied" : "rolling") + '" data-seat="' + i + '">' +
-          (place ? '<b>' + place + '</b>' : '') +
+          (playoff && canRoll && i === seat ? '<b class="rolling-now">' + bi("आता", local ? "Now" : "You") + '</b>' : place ? '<b>' + place + '</b>' : '') +
           '<span class="lucky-name">' + users[i] + (i === seat ? " ★" : "") + prior + '</span>' +
           result + '</li>';
       }).join("");
+      if (!playoff) return rows;
+      if (locked) return '<ol>' + rows + '</ol>';
+      match++;
+      const score = opening.history[group[0]].at(-1);
+      const done = group.every(i => dice[i]);
+      const next = local && pending[1] === group;
+      const state = done ? bi("पूर्ण", "Rolled") : active ? bi("आता खेळा", local ? "Up now" : "Your roll")
+        : next ? bi("यानंतर", "Up next") : local ? bi("प्रतीक्षा", "Waiting") : bi("सुरू आहे", "Live");
+      return '<section class="tie-group' + (active ? " current" : done ? " done" : "") + '">' +
+        '<header>' + bi("सामना " + match + " · समान गुण " + score, "Group " + match + " · Tied on " + score) +
+        '<b>#' + place + '</b><em>' + state + '</em></header><ol>' + rows + '</ol></section>';
     }).join("");
     panel.dataset.phase = phase;
     panel.innerHTML = '<div class="lucky-emblem">' + createElement(final ? Trophy : Dices).outerHTML +
-      '</div><h2 id="lucky-title">' + title + '</h2><p>' + hint + '</p><ol>' + rows +
-      '</ol><div class="lucky-action">' +
+      '</div><h2 id="lucky-title">' + title + '</h2><p>' + hint + '</p>' +
+      (playoff ? '<div class="tie-list">' + rows + '</div>' : '<ol>' + rows + '</ol>') +
+      '<div class="lucky-action">' +
       (canRoll ? '<button id="lucky-roll">' + (local ? bi(users[seat] + " · फासे टाका", users[seat] + " · Roll for order") : bi("फासे टाका", "Roll for order")) + '</button>' : "") +
-      '<div role="status"></div></div>';
+      (final ? '<button id="lucky-close">' + bi("बंद करा", "Close") + '</button>' : '<div role="status"></div>') +
+      '</div>';
     if (!panel.open) panel.showModal();
+    if (playoff && canRoll) {
+      const current = panel.querySelector(".current");
+      const target = current.offsetHeight < panel.clientHeight - 100 ? current : current.querySelector(".rolling-now");
+      if (target.getBoundingClientRect().bottom > panel.getBoundingClientRect().bottom - 95 ||
+          target.getBoundingClientRect().top < panel.getBoundingClientRect().top)
+        target.scrollIntoView({block:"center"});
+    }
+    if (final) {
+      panel.scrollTop = 0;
+      panel.querySelector("#lucky-close").onclick = () => {
+        panel.close();
+        onClose?.();
+        if (dismissed) sessionStorage.setItem(dismissed, "1");
+      };
+      return;
+    }
     const status = panel.querySelector('[role="status"]');
     const deadline = performance.now() + remaining;
     function update() {
       const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
-      const label = final ? bi("खेळ सुरू होईल", "Game starts")
-        : phase === "reveal" ? bi("गुण मोजत आहोत", "Ranking rolls")
+      const label = phase === "reveal" ? bi("गुण मोजत आहोत", "Ranking rolls")
         : bi("आपोआप फासे पडतील", "Auto-roll");
       status.innerHTML = label + (phase === "reveal" ? "" : "<b>" + seconds + "s</b>");
     }
@@ -99,19 +141,18 @@ export function offlineDraw(game, users, show, save, finish) {
     clearTimeout(timer);
     const now = Date.now();
     let draw = game.opening;
-    if (draw.phase !== "roll" && now >= draw.due) {
-      const next = advanceLucky(draw, game.size, now, random);
-      if (!next) {
-        game.order = draw.groups.flat();
-        game.turn = game.order[0];
+    if (draw.phase === "reveal" && now >= draw.due)
+      game.opening = draw = advanceLucky(draw, game.size, now, random);
+    if (draw.phase === "result") {
+      recordLucky(game, draw, users);
+      save();
+      show({ opening: draw, users, seat: -1, local: true, onClose() {
         delete game.opening;
-        show({});
         finish();
-        return;
-      }
-      game.opening = draw = next;
+      } });
+      return;
     }
-    const waiting = () => draw.dice.findIndex((d, i) => !d && i < game.humans);
+    const waiting = () => draw.groups.flat().find(i => !draw.dice[i] && i < game.humans) ?? -1;
     if (draw.phase === "roll") {
       for (let i = game.humans; i < users.length; i++)
         if (!draw.dice[i]) luckyRoll(draw, i, game.size, now, random);

@@ -517,6 +517,9 @@ function render(
         : "Classic · " + s.round,
     ) +
     "</b></h3>" +
+    (s.luckyResult
+      ? '<button id="lucky-results">' + icon(Dices) + bi("लकी डाइस निकाल", "Lucky Dice results") + '</button>'
+      : "") +
     (coupons ? `<div class="finance-bar voucher-bar">
       ${skipVouchers ? '<button data-coupon="skipRoll">' + bi("चाल वगळा × " + skipVouchers, "Skip Roll × " + skipVouchers) + "</button>" : ""}
       ${upgradeVouchers ? '<button data-coupon="freeUpgrade">' + bi("मोफत स्तरवाढ × " + upgradeVouchers, "Free upgrade × " + upgradeVouchers) + "</button>" : ""}
@@ -528,10 +531,12 @@ function render(
       ${canSell ? '<button id="sell-owned" class="' + (s.players[s.turn].cash === 0 ? "urgent" : "") + '">' + bi("मालमत्ता विका", "Sell assets") + "</button>" : ""}
     </div>`
       : "") +
-    s.players
+    (s.order ?? s.players.map((_, i) => i))
       .map(
-        (p, i) =>
-          '<button style="--c:' +
+        (i, rank) =>
+          '<button data-seat="' + i + '"' +
+          (s.order ? ' data-rank="#' + (rank + 1) + '"' : "") +
+          ' style="--c:' +
           people[i] +
           '" class="player ' +
           (s.turn === i ? "active" : "") +
@@ -539,13 +544,13 @@ function render(
           avatar(i) +
           bi(names[i][0], names[i][1]) +
           (i >= s.humans ? icon(Bot) : "") +
-          (p.out
+          (s.players[i].out
             ? ""
             : '<span class="location">' +
-              bi(tiles[p.pos].mr, tiles[p.pos].en) +
+              bi(tiles[s.players[i].pos].mr, tiles[s.players[i].pos].en) +
               "</span>") +
           "<strong>" +
-          (p.out ? "बाद · Out" : money(p.cash)) +
+          (s.players[i].out ? "बाद · Out" : money(s.players[i].cash)) +
           "<small>" +
           icon(Building2) +
           owned(i).length +
@@ -591,22 +596,18 @@ function render(
       const choice = await loanDialog(s);
       if (choice) bankAction(choice.action, choice.assets);
     };
-  if (s.order) {
-    const buttons = document.querySelectorAll("#players .player");
-    s.order.forEach((player, index) => {
-      buttons[player].dataset.rank = "#" + (index + 1);
-    });
+  const review = $("#lucky-results");
+  if (solo && review) review.onclick = () => {
+    showLucky ??= luckyPanel(() => rollLucky());
+    showLucky({ game: s, users: s.luckyResult.users, seat: -1, review: true });
+  };
+  for (const button of document.querySelectorAll("#players .player")) {
+    const i = Number(button.dataset.seat);
+    if (seat === i) button.classList.add("self");
+    button.onclick = () => {
+      if (!busy) modal(avatar(i) + bi(...names[i]), playerProfile(i));
+    };
   }
-  document.querySelectorAll(".player").forEach(
-    (b, i) =>
-      (b.onclick = () => {
-        if (!busy)
-          modal(
-            avatar(i) + bi(...names[i]),
-            playerProfile(i),
-          );
-      }),
-  );
   roll.disabled = busy;
   roll.innerHTML =
     icon(diceCount(s.size) === 1 ? Dice5 : Dices) +
@@ -905,7 +906,7 @@ async function walkSteps(i, from, steps, local = false) {
     p.pos = (from + j * Math.sign(steps) + tiles.length) % tiles.length;
     await walk(i, p.pos, s.players, j === Math.abs(steps));
     const current = tiles[p.pos];
-    document.querySelectorAll(".player")[i].querySelector(".location").innerHTML =
+    $(`#players .player[data-seat="${i}"] .location`).innerHTML =
       bi(current.mr, current.en);
     tone(420 + (j - 1) * 36, 0.07);
     if (local && steps > 0 && !p.pos) {
@@ -1215,7 +1216,6 @@ if (solo) {
       s = game;
       users.forEach((name, i) => (names[i][1] = name));
       render(bankAction, connected, seat);
-      document.querySelectorAll(".player")[seat].classList.add("self");
     },
     async motion({ dice, i, from, steps }) {
       busy = true;

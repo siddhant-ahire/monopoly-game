@@ -685,6 +685,7 @@ const walkers = people.map((color, i) => {
 const tags = people.map((color, i) => {
   const tag = document.createElement("span");
   tag.className = "name-tag";
+  tag.dataset.number = i + 1;
   tag.style.setProperty("--player", color);
   tag.hidden = true;
   board.append(tag);
@@ -777,7 +778,8 @@ function stopPose(players, i) {
   const player = players[i];
   const here = players.filter((p) => !p.out && p.pos === player.pos);
   const count = here.length;
-  const offset = here.indexOf(player) - (count - 1) / 2;
+  const index = here.indexOf(player);
+  const offset = index - (count - 1) / 2;
   const position = stops[player.pos].clone();
   const corner = player.pos % edge === 0;
   const horizontal = Math.abs(position.y) >= extent;
@@ -798,17 +800,26 @@ function stopPose(players, i) {
       : 0
     : (Math.sign(position.x) * Math.PI) / 2;
   let size = 1;
-  if (corner && count > 1) {
-    size = count > 5 ? 0.75 : 0.96;
-    position.x =
-      Math.sign(position.x) * (6.01 - (count - 1) * 0.35) + offset * 0.7;
+  if (corner && count >= 3) {
+    // Keep both rows in the corner lane, even on a twelve-square edge.
+    const columns = count <= 4 ? count : Math.ceil(count / 2);
+    const row = Math.floor(index / columns);
+    const width = row ? count - columns : columns;
+    const spacing = 2.04 / columns;
+    size = count <= 4 ? spacing * 1.2 : 0.46;
+    position.x = Math.sign(position.x) * 5.18 + (index % columns - (width - 1) / 2) * spacing;
+    position.y = Math.sign(position.y) * (count <= 4 ? 6.12 : 5.81 + row * 0.74);
+    pointer.x = Math.sign(position.x) * 4.48 + offset * Math.min(0.19, 0.75 / count);
+  } else if (corner && count === 2) {
+    size = 0.96;
+    position.x = Math.sign(position.x) * 5.66 + offset * 0.7;
   } else if (count > 1) {
     size = count > 4 ? 0.43 : count > 2 ? 0.51 : 0.83;
     const spacing = count > 4 ? 0.24 : count > 2 ? 0.285 : 0.49;
     if (horizontal) position.x += offset * spacing;
     else position.y += offset * spacing;
   }
-  return { position, size, pointer, rotation };
+  return { position, size, pointer, rotation, compact: corner && count >= 5, arrowScale: corner ? Math.min(1, 3.5 / count) : 1 };
 }
 
 function layout(players, moving = -1) {
@@ -819,6 +830,9 @@ function layout(players, moving = -1) {
     pointer.visible = root.visible && i !== moving;
     if (!root.visible) return;
     const pose = stopPose(players, i);
+    tags[i].classList.toggle("compact", pose.compact && i !== moving);
+    tags[i].classList.toggle("left-corner", pose.position.x < 0);
+    pointer.scale.setScalar(pose.arrowScale);
     pointer.position.copy(pose.pointer);
     pointer.rotation.z = pose.rotation;
     if (i === moving) {
@@ -837,7 +851,8 @@ export async function walk(i, n, players, last) {
   const from = root.position.clone(),
     initial = root.scale.x,
     heading = body.rotation.y;
-  const { position: to, size } = layout(players, i);
+  const { position: to, size, compact } = layout(players, i);
+  measureLabels();
   labelsDirty = true;
   const dx = to.x - from.x,
     dy = to.y - from.y;
@@ -872,6 +887,8 @@ export async function walk(i, n, players, last) {
     }
   });
   walkers[i].pointer.visible = true;
+  tags[i].classList.toggle("compact", compact);
+  measureLabels();
 }
 const lien = ink((a) => {
   a.fillStyle = "#172c50";

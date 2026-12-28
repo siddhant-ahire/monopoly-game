@@ -459,3 +459,29 @@ dialog > .ladder [aria-current="true"] :is(small, b) {
     font-size: 12px;
   }
 }
+/* Keep the full name available on hover while the group shares a corner. */
+.name-tag.compact {
+  pointer-events: auto;
+  font-size: 0;
+  border: none;
+  padding: 0;
+  width: 2.52cqw;
+  border-radius: 1cqw;
+  overflow: visible;
+}
+.name-tag.compact::before {
+  content: attr(data-number);
+  display: block;
+  font: 800 2cqw/1.05 Outfit, sans-serif;
+}
+.name-tag.compact:hover {
+  z-index: 3;
+  font-size: 12px;
+  width: max-content;
+  max-width: 23cqw;
+  padding: 1px 5px;
+  translate: calc(-100% + 2.52cqw) 0;
+  overflow: hidden;
+}
+.name-tag.compact.left-corner:hover { translate: none; }
+.name-tag.compact:hover::before { display: none; }

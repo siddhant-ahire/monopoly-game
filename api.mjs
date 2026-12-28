@@ -1,6 +1,6 @@
 import { catalogue, editionFor, resolveBoard } from "./world-server.mjs";
 import {
-  luckyRound, luckyRoll, advanceLucky,
+  luckyRound, luckyRoll, advanceLucky, recordLucky,
   sizes,
   seats,
   quickRounds,
@@ -156,12 +156,11 @@ function broadcast(r, connectingSeat) {
     r.opening = luckyRound([r.users.map((_, i) => i)], now);
   }
   if (r.opening && now >= r.opening.due) {
-    const previous = r.opening;
-    r.opening = advanceLucky(previous, r.game.size, now, randomInt);
-    if (!r.opening) {
-      const order = previous.groups.flat();
-      r.game.order = order;
-      r.game.turn = order[0];
+    r.opening = advanceLucky(r.opening, r.game.size, now, randomInt);
+    if (r.opening.phase === "result") {
+      recordLucky(r.game, r.opening, r.users);
+      r.opening = null;
+      const order = r.game.order;
       r.game.rev++;
       const names = order.map(i => r.users[i]).join(" → ");
       r.game.logs.unshift(["खेळाचा क्रम · " + names, "Lucky Dice · " + names, -1]);

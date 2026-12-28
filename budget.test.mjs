@@ -89,16 +89,25 @@ try {
   await a.locator("#lucky").screenshot({path: process.env.SHOTS + "/lucky-mobile.png"});
   const order = await a.locator("#lucky li").evaluateAll(nodes => nodes.map(n => Number(n.dataset.seat)));
   const first = [a,b][order[0]], last = [a,b][order[1]];
+  await last.waitForSelector("#lucky-close");
+  await first.click("#lucky-close");
   await first.waitForSelector("#roll:enabled");
+  assert(await last.isVisible("#lucky-close"));
+  await last.click("#lucky-close");
   assert(await last.isDisabled("#roll"));
   for (const p of [a,b]) {
-    assert.equal(await p.locator(".player").nth(order[0]).getAttribute("data-rank"), "#1");
-    assert.equal(await p.locator(".player").nth(order[1]).getAttribute("data-rank"), "#2");
+    assert.deepEqual(await p.locator("#players .player").evaluateAll(nodes=>nodes.map(n=>+n.dataset.seat)), order);
+    assert.equal(await p.locator(".player").nth(0).getAttribute("data-rank"), "#1");
+    assert.equal(await p.locator(".player").nth(1).getAttribute("data-rank"), "#2");
   }
   await b.reload();
   await b.waitForSelector(".player[data-rank]");
-  assert.equal(await b.locator(".player").nth(order[0]).getAttribute("data-rank"), "#1");
-  assert.match(await b.locator(".player strong").nth(1).innerText(), /₹5,000/);
+  assert.equal(await b.locator(".player").nth(0).getAttribute("data-rank"), "#1");
+  assert(!await b.isVisible("#lucky-close"));
+  await b.click("#lucky-results");
+  assert.deepEqual(await b.locator("#lucky li").evaluateAll(nodes=>nodes.map(n=>+n.dataset.seat)), order);
+  await b.click("#lucky-close");
+  assert.match(await b.locator('.player[data-seat="1"] strong').innerText(), /₹5,000/);
   console.log(
     "Custom cash, offline bots, reload, validation and both online clients passed",
   );
