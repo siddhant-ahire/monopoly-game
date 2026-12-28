@@ -309,7 +309,10 @@ export async function api(req, res, next) {
       );
       const record = await readFile(file, "utf8")
         .then(JSON.parse)
-        .catch(() => null);
+        .catch((err) => {
+          if (err.code === "ENOENT") return null;
+          throw err;
+        });
       const salt = record?.salt || id();
       const digest = await hash(b.password, salt, 64, {
         N: 32768,
@@ -525,6 +528,8 @@ export async function api(req, res, next) {
     }
     return error("Unknown request", 404);
   } catch (e) {
+    if (path === "login" || path === "register")
+      console.error("Account request failed", path, e.code || e.name, e.syscall || "");
     if (!res.headersSent) error("Request failed", 500);
     else res.end();
   }

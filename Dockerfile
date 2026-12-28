@@ -12,12 +12,10 @@ FROM node:22-alpine
 WORKDIR /app
 
 COPY --from=build /app/dist ./dist
-COPY package.json data.js languages.js server.mjs api.mjs pilot.mjs match.mjs world-server.mjs special-boards.js ./
+COPY package.json data.js languages.js container.mjs server.mjs api.mjs pilot.mjs match.mjs world-server.mjs special-boards.js ./
 COPY world ./world
 
 RUN mkdir -p /accounts && chown node:node /accounts
-
-USER node
 
 ENV HOST=0.0.0.0 \
     PORT=4173 \
@@ -26,4 +24,4 @@ ENV HOST=0.0.0.0 \
 
 EXPOSE 4173
 
-CMD ["node", "server.mjs"]
+CMD ["node", "container.mjs"]
