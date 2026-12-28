@@ -15,23 +15,40 @@ import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
-// Fail closed. Direct connections are an explicit local test opt-in.
-export function callConfig({ CALL_MODE = "relay", ICE_SERVERS } = process.env) {
+// In hybrid mode ICE chooses a route independently for each pair of players.
+export function callConfig({ CALL_MODE = "hybrid", ICE_SERVERS = "[]" } = process.env) {
   if (CALL_MODE === "direct")
     return { iceTransportPolicy: "all", iceServers: [] };
-  if (CALL_MODE !== "relay") return null;
+  const hybrid = CALL_MODE === "hybrid";
+  if (!hybrid && CALL_MODE !== "relay") return null;
+
+  const iceServers = [];
+  const stun = new Set();
+  let entries;
   try {
-    const iceServers = JSON.parse(ICE_SERVERS).flatMap((entry) => {
-      const urls = [entry?.urls].flat().filter(
-        url => typeof url === "string" && /^turns?:[^\s/]+$/i.test(url),
-      );
-      if (!urls.length || !entry.username || !entry.credential) return [];
-      return [{ urls, username: entry.username, credential: entry.credential }];
-    });
-    return iceServers.length ? { iceTransportPolicy: "relay", iceServers } : null;
+    entries = JSON.parse(ICE_SERVERS);
   } catch {
     return null;
   }
+  if (!Array.isArray(entries)) return null;
+  for (const entry of entries) {
+    const urls = [];
+    for (const url of [entry?.urls].flat()) {
+      if (typeof url !== "string") continue;
+      if (hybrid && /^stun:[^\s/?#@]+$/i.test(url)) stun.add(url);
+      const turn = /^(turns?):([^\s/?#@]+)(?:\?transport=(udp|tcp))?$/i.exec(url);
+      if (!turn || !entry.username || !entry.credential) continue;
+      urls.push(url);
+      // Existing Railway configs often contain just Coturn UDP and TCP URLs.
+      if (hybrid && /^turn$/i.test(turn[1]) && !/^tcp$/i.test(turn[3]))
+        stun.add("stun:" + turn[2]);
+    }
+    if (urls.length)
+      iceServers.push({ urls, username: entry.username, credential: entry.credential });
+  }
+  if (stun.size) iceServers.push({ urls: [...stun] });
+  if (!iceServers.length && (!hybrid || entries.length)) return null;
+  return { iceTransportPolicy: hybrid ? "all" : "relay", iceServers };
 }
 
 function relaySignal(payload) {

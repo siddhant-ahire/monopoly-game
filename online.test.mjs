@@ -21,7 +21,9 @@ assert.deepEqual(
 );
 process.env.GAME_DATA = await mkdtemp(tmpdir() + "/mt-test-");
 process.env.PORT = process.env.LOCAL_PORT = "0";
-process.env.CALL_MODE = process.env.TEST_TURN ? "relay" : "direct";
+const testFallback = process.env.TEST_TURN === "hybrid";
+process.env.CALL_MODE = process.env.TEST_TURN && !testFallback ? "relay" : "hybrid";
+if (!process.env.TEST_TURN) process.env.ICE_SERVERS = "[]";
 process.env.HOST = "127.0.0.1";
 const { server, localServer } = await import("./server.mjs");
 for (const listener of [server, localServer])
@@ -66,6 +68,15 @@ await b.addInitScript(() => {
     constructor(config) {
       super(config);
       window.testConnection = this;
+    }
+  };
+});
+
+// Simulate one restrictive network while the other browser uses normal hybrid ICE.
+if (testFallback) await a.addInitScript(() => {
+  window.RTCPeerConnection = class extends window.RTCPeerConnection {
+    constructor(config) {
+      super({ ...config, iceTransportPolicy: "relay" });
     }
   };
 });
@@ -201,6 +212,25 @@ try {
     ),
   );
   console.log("bidirectional tracks");
+  if (testFallback || !process.env.TEST_TURN) {
+    const route = await b.evaluate(async () => {
+      const pc = window.testConnection;
+      const stats = await pc.getStats();
+      const transport = [...stats.values()].find(s => s.selectedCandidatePairId);
+      const pair = stats.get(transport.selectedCandidatePairId);
+      return [pc.getConfiguration().iceTransportPolicy,
+        stats.get(pair.localCandidateId).candidateType,
+        stats.get(pair.remoteCandidateId).candidateType];
+    });
+    console.log("selected ICE route", route);
+    assert.equal(route[0], "all");
+    if (testFallback) {
+      assert.equal(route[2], "relay");
+      await browser.close();
+      process.exit(0);
+    }
+    assert(!route.includes("relay"));
+  }
   if (process.env.TEST_TURN) {
     assert.equal(await b.evaluate(() => window.testConnection.getConfiguration().iceTransportPolicy), "relay");
     console.log("ready for test relay shutdown");
