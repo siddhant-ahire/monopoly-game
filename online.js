@@ -234,7 +234,7 @@ export async function online({ render, motion, results, previewBoard, landing })
     }
     roll.disabled = true;
     roll.innerHTML = bi("जोडत आहे", "Connecting…");
-    const call = callPanel($("#call"), post, session.ice, async () => {
+    const call = callPanel($("#call"), post, session.rtc, async () => {
       if (
         !confirm(
           latest?.seat === 0

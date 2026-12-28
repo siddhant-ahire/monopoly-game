@@ -15,6 +15,35 @@ import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
+// Fail closed. Direct connections are an explicit local test opt-in.
+export function callConfig({ CALL_MODE = "relay", ICE_SERVERS } = process.env) {
+  if (CALL_MODE === "direct")
+    return { iceTransportPolicy: "all", iceServers: [] };
+  if (CALL_MODE !== "relay") return null;
+  try {
+    const iceServers = JSON.parse(ICE_SERVERS).flatMap((entry) => {
+      const urls = [entry?.urls].flat().filter(
+        url => typeof url === "string" && /^turns?:[^\s/]+$/i.test(url),
+      );
+      if (!urls.length || !entry.username || !entry.credential) return [];
+      return [{ urls, username: entry.username, credential: entry.credential }];
+    });
+    return iceServers.length ? { iceTransportPolicy: "relay", iceServers } : null;
+  } catch {
+    return null;
+  }
+}
+
+function relaySignal(payload) {
+  const candidate = payload?.candidate?.candidate;
+  const sdp = payload?.description?.sdp;
+  const relay = line => /\styp\s+relay(?:\s|$)/i.test(line);
+  if (payload?.candidate && (typeof candidate !== "string" || (candidate && !relay(candidate))))
+    return false;
+  return !payload?.description || (typeof sdp === "string" &&
+    sdp.split(/[\r\n]+/).every(line => !/^a=candidate:/i.test(line) || relay(line)));
+}
+
 const sessions = new Map(),
   rooms = new Map(),
   rates = new Map();
@@ -251,7 +280,7 @@ export async function api(req, res, next) {
         user,
         room: room?.code,
         edition: room?.game.edition,
-        ice: user ? JSON.parse(process.env.ICE_SERVERS || "[]") : [],
+        rtc: user ? callConfig() : null,
       });
     if (["register", "login"].includes(path)) {
       const ip = req.socket.remoteAddress,
@@ -463,6 +492,12 @@ export async function api(req, res, next) {
       room.capacity = capacity;
       broadcast(room);
       return reply({ capacity });
+    }
+    if (path === "retry" || path === "signal") {
+      const rtc = callConfig();
+      if (!rtc) return error("Calls disabled", 403);
+      if (path === "signal" && rtc.iceTransportPolicy === "relay" && !relaySignal(b.payload))
+        return error("TURN relay required", 403);
     }
     if (path === "retry") {
       room.epoch++;

@@ -10,6 +10,7 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "qa-rooms-"));
   process.env.GAME_DATA = dir;
   process.env.ICE_SERVERS = "[]";
+  process.env.CALL_MODE = "relay";
   const { api } = await import("../api.mjs");
   const server = createServer(api).listen(0, "127.0.0.1");
   const controller = new AbortController();
@@ -165,6 +166,20 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       assert.equal(state.users.length, 3);
       assert.equal(state.game.rev, 0);
       assert.deepEqual(state.chat.map(m => m.text), ["hello"]);
+      assert.equal((await a.post("session")).rtc, null);
+      await a.post("retry", { code }, 403);
+      await a.post("signal", { code }, 403);
+      process.env.ICE_SERVERS = JSON.stringify([{
+        urls: ["stun:test.invalid", "turn:test.invalid"],
+        username: "user", credential: "test",
+      }]);
+      const { rtc } = await a.post("session");
+      assert.equal(rtc.iceTransportPolicy, "relay");
+      assert.deepEqual(rtc.iceServers[0].urls, ["turn:test.invalid"]);
+      const candidate = "candidate:1 1 UDP 1 127.0.0.1 5000 typ host";
+      for (const payload of [{ candidate: { candidate } },
+        { description: { sdp: "v=0\r\na=" + candidate } }])
+        await a.post("signal", { code, payload }, 403);
       await a.post("retry", { code });
       const next = await guest();
       assert(next.epoch > state.epoch);

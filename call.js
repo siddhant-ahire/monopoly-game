@@ -13,7 +13,7 @@ import {
   RefreshCw,
 } from "lucide";
 const icon = (i) => createElement(i).outerHTML;
-export function callPanel(panel, post, ice, leave) {
+export function callPanel(panel, post, rtc, leave) {
   const el = (s) => panel.querySelector(s);
   panel.innerHTML = `<div class="roomhead"><button id="copy" title="${roomText("कोड कॉपी करा", "Copy room code")}">${icon(Copy)} <span></span></button><span id="connection"></span><button id="leave" aria-label="${roomText("खोली बंद करा", "End room")}" title="${roomText("खोली बंद करा", "End room")}">${icon(LogOut)}</button></div>
  <div class="feeds">${["mine"].map((id) => `<div><video id="${id}" autoplay playsinline ${id === "mine" ? "muted" : ""}></video><span></span><strong></strong></div>`).join("")}</div>
@@ -120,6 +120,12 @@ export function callPanel(panel, post, ice, leave) {
   }
   const controls = { video: el("#camera"), audio: el("#microphone") };
   const track = (kind) => local.getTracks().find((t) => t.kind === kind);
+  const relayOnly = rtc?.iceTransportPolicy === "relay";
+  function mediaLocked() {
+    return !rtc || (relayOnly && ![...peers.values()].some(
+      link => link.pc.connectionState === "connected",
+    ));
+  }
   function send(payload, to) {
     if (stopped) return;
     for (const seat of to === undefined ? peers.keys() : [to]) {
@@ -135,6 +141,7 @@ export function callPanel(panel, post, ice, leave) {
     for (const [kind, button] of Object.entries(controls)) {
       const active = !!track(kind),
         camera = kind === "video";
+      button.disabled = mediaLocked() || button.dataset.busy === "true";
       button.innerHTML = icon(
         camera ? (active ? Video : VideoOff) : active ? Mic : MicOff,
       );
@@ -168,7 +175,8 @@ export function callPanel(panel, post, ice, leave) {
     }
   }
   function closePeer() {
-    for (const { pc, audio } of peers.values()) {
+    for (const { pc, audio, timer } of peers.values()) {
+      clearTimeout(timer);
       audio.onplaying = audio.onpause = null;
       audio.pause();
       audio.srcObject = null;
@@ -228,6 +236,7 @@ export function callPanel(panel, post, ice, leave) {
   };
   for (const [kind, button] of Object.entries(controls)) {
     button.onclick = async () => {
+      button.dataset.busy = "true";
       button.disabled = true;
       notice.textContent = "";
       if (muted) mute(false);
@@ -282,7 +291,7 @@ export function callPanel(panel, post, ice, leave) {
                 ? roomText("साधन व्यस्त", "Close other apps using your " + device)
                 : roomText("पुन्हा प्रयत्न करा", device + " unavailable (" + e.name + ")");
       } finally {
-        button.disabled = false;
+        delete button.dataset.busy;
         paint();
       }
     };
@@ -296,16 +305,20 @@ export function callPanel(panel, post, ice, leave) {
   }
   function connectionStatus() {
     const states = [...peers.values()].map((p) => p.pc.connectionState);
+    if (!rtc) {
+      status.textContent = roomText("कॉल बंद", "Calls disabled");
+      return;
+    }
     status.textContent = !states.length
       ? roomText("प्रतीक्षा", "Waiting")
       : states.every((s) => s === "connected")
         ? roomText("जोडले", "Connected")
-        : states.some((s) => s === "failed" || s === "disconnected")
+        : states.some((s) => s === "closed" || s === "failed" || s === "disconnected")
           ? roomText("पुन्हा जोडा", "Retry")
           : roomText("जोडत आहे", "Connecting");
   }
   async function connect(seat, video) {
-    const pc = new RTCPeerConnection({ iceServers: ice }),
+    const pc = new RTCPeerConnection(rtc),
       remote = new MediaStream();
     const audio = document.createElement("audio");
     audio.dataset.seat = seat;
@@ -321,7 +334,7 @@ export function callPanel(panel, post, ice, leave) {
       serial: Promise.resolve(),
     };
     peers.set(seat, link);
-    const valid = () => peers.get(seat) === link;
+    const valid = () => peers.get(seat) === link && !link.failed;
     video.srcObject = remote;
     audio.onplaying = () => {
       link.blocked = false;
@@ -333,8 +346,34 @@ export function callPanel(panel, post, ice, leave) {
         speakerState();
       }
     };
+    function failLink() {
+      if (!valid()) return;
+      clearTimeout(link.timer);
+      link.failed = true;
+      link.flags = {};
+      pc.close();
+      audio.srcObject = video.srcObject = null;
+      link.blocked = false;
+      speakerState();
+      if ([...peers.values()].every(p => p.failed)) {
+        releaseMedia();
+        notice.textContent = roomText("कॉल उपलब्ध नाही. पुन्हा जोडा.", "Call unavailable. Tap Reconnect to retry.");
+      }
+      paint();
+      connectionStatus();
+    }
+    if (relayOnly) link.timer = setTimeout(failLink, 20000);
     pc.onconnectionstatechange = () => {
       if (!valid()) return;
+      if (relayOnly) {
+        if (pc.connectionState === "failed") return failLink();
+        if (pc.connectionState === "disconnected") {
+          clearTimeout(link.timer);
+          link.timer = setTimeout(failLink, 5000);
+        }
+        if (pc.connectionState === "connected") clearTimeout(link.timer);
+        paint();
+      }
       connectionStatus();
       if (pc.connectionState === "connected") send({ flags: flags() }, seat);
     };
@@ -369,7 +408,7 @@ export function callPanel(panel, post, ice, leave) {
   }
   async function receive(data, link) {
     const { from } = data;
-    if (epoch !== data.epoch || peers.get(from) !== link) return;
+    if (link.failed || epoch !== data.epoch || peers.get(from) !== link) return;
     const { pc, pending, video } = link;
     const { description, candidate, flags: state } = data.payload;
     if (state) {
@@ -413,19 +452,25 @@ export function callPanel(panel, post, ice, leave) {
       notice.textContent = room.code;
     }
   };
-  el("#hangup").onclick = () => {
+  function releaseMedia() {
     capture++;
     for (const t of local.getTracks()) {
       local.removeTrack(t);
       t.stop();
       attach(t.kind, null).catch(() => {});
     }
+  }
+  el("#hangup").onclick = () => {
+    releaseMedia();
     mute(true);
     paint();
     send({ flags: flags() });
     notice.textContent = roomText("कॉल बंद", "Tap to hear your friend again");
   };
   el("#leave").onclick = leave;
+  if (!rtc) {
+    speaker.disabled = el("#retry").disabled = el("#hangup").disabled = true;
+  }
   el("#retry").onclick = () =>
     post("retry", { code: room.code }).catch(
       () => (status.textContent = roomText("प्रतीक्षा", "Waiting")),
@@ -436,6 +481,7 @@ export function callPanel(panel, post, ice, leave) {
     disconnect() {
       epoch = null;
       closePeer();
+      if (relayOnly) { releaseMedia(); paint(); }
       status.textContent = roomText("पुन्हा जोडत आहे", "Reconnecting");
     },
     signal(data) {
@@ -457,6 +503,7 @@ export function callPanel(panel, post, ice, leave) {
       }
       epoch = data.epoch;
       closePeer();
+      if (relayOnly) notice.textContent = "";
       const seats = data.users.map((_, i) => i).filter((i) => i !== data.seat);
       if (!seats.length) seats.push(1);
       for (const [index, seat] of seats.entries()) {
@@ -468,11 +515,12 @@ export function callPanel(panel, post, ice, leave) {
         video.dataset.seat = seat;
         video.muted = true;
         el(".feeds").append(tile);
-        if (data.online[seat])
+        if (rtc && data.online[seat])
           connect(seat, video).catch(
             () => (status.textContent = roomText("पुन्हा जोडा", "Retry")),
           );
       }
+      if (relayOnly && !peers.size) releaseMedia();
       paint();
       connectionStatus();
     },

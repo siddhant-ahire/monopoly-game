@@ -21,6 +21,7 @@ assert.deepEqual(
 );
 process.env.GAME_DATA = await mkdtemp(tmpdir() + "/mt-test-");
 process.env.PORT = process.env.LOCAL_PORT = "0";
+process.env.CALL_MODE = process.env.TEST_TURN ? "relay" : "direct";
 process.env.HOST = "127.0.0.1";
 const { server, localServer } = await import("./server.mjs");
 for (const listener of [server, localServer])
@@ -200,6 +201,27 @@ try {
     ),
   );
   console.log("bidirectional tracks");
+  if (process.env.TEST_TURN) {
+    assert.equal(await b.evaluate(() => window.testConnection.getConfiguration().iceTransportPolicy), "relay");
+    console.log("ready for test relay shutdown");
+    for (const page of [a, b]) {
+      await page.waitForFunction(() =>
+        document.querySelector("#camera:disabled") &&
+        document.querySelector("#microphone:disabled") &&
+        !document.querySelector("#mine").srcObject &&
+        !document.querySelector("#peer").srcObject &&
+        !document.querySelector("#call audio").srcObject,
+        null, { timeout: 55000 });
+    }
+    console.log("both clients released media");
+    await a.click("#retry");
+    await b.waitForFunction(() => window.testConnection.connectionState !== "closed");
+    await b.waitForFunction(() => window.testConnection.connectionState === "closed", null, { timeout: 30000 });
+    assert.equal(await b.innerText("#copy span"), code);
+    console.log("no direct fallback, room preserved");
+    await browser.close();
+    process.exit(0);
+  }
   await a.screenshot({
     path: (process.env.SHOTS || "/tmp") + "/call-test.png",
   });
