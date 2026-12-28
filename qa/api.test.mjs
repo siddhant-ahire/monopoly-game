@@ -9,8 +9,7 @@ import { join } from "node:path";
 test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "qa-rooms-"));
   process.env.GAME_DATA = dir;
-  process.env.ICE_SERVERS = "[]";
-  process.env.CALL_MODE = "relay";
+  process.env.CALL_MODE = "off";
   const { api } = await import("../api.mjs");
   const server = createServer(api).listen(0, "127.0.0.1");
   const controller = new AbortController();
@@ -169,23 +168,8 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       assert.equal((await a.post("session")).rtc, null);
       await a.post("retry", { code }, 403);
       await a.post("signal", { code }, 403);
-      process.env.ICE_SERVERS = JSON.stringify([{
-        urls: ["stun:test.invalid", "turn:test.invalid"],
-        username: "user", credential: "test",
-      }]);
-      const { rtc } = await a.post("session");
-      assert.equal(rtc.iceTransportPolicy, "relay");
-      assert.deepEqual(rtc.iceServers[0].urls, ["turn:test.invalid"]);
-      const candidate = "candidate:1 1 UDP 1 127.0.0.1 5000 typ host";
-      for (const payload of [{ candidate: { candidate } },
-        { description: { sdp: "v=0\r\na=" + candidate } }])
-        await a.post("signal", { code, payload }, 403);
       delete process.env.CALL_MODE;
-      const hybrid = (await a.post("session")).rtc;
-      assert.equal(hybrid.iceTransportPolicy, "all");
-      assert.deepEqual(hybrid.iceServers, [...rtc.iceServers, { urls: ["stun:test.invalid"] }]);
-      await a.post("signal", { code, payload: { candidate: { candidate } } });
-      process.env.CALL_MODE = "relay";
+      assert.deepEqual((await a.post("session")).rtc, { iceServers: [] });
       await a.post("retry", { code });
       const next = await guest();
       assert(next.epoch > state.epoch);
@@ -371,24 +355,4 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await a.post("leave", { code });
     },
   );
-});
-
-test("Hybrid handles Coturn IPv6, STUN, disabled and strict modes", async () => {
-  const { callConfig } = await import("../api.mjs");
-  const entry = {
-    urls: ["turn:[2001:db8::1]:3478?transport=udp", "turn:[2001:db8::1]:3478?transport=tcp"],
-    username: "test", credential: "test",
-  };
-  const ICE_SERVERS = JSON.stringify([entry]);
-  assert.deepEqual(callConfig({ ICE_SERVERS }), {
-    iceTransportPolicy: "all",
-    iceServers: [entry, { urls: ["stun:[2001:db8::1]:3478"] }],
-  });
-  assert.deepEqual(callConfig({ CALL_MODE: "relay", ICE_SERVERS }).iceServers, [entry]);
-  assert.equal(callConfig({ CALL_MODE: "off", ICE_SERVERS }), null);
-  assert.equal(callConfig({ CALL_MODE: "relay" }), null);
-  assert.equal(callConfig({ ICE_SERVERS: "bad json" }), null);
-  assert.deepEqual(callConfig({}), { iceTransportPolicy: "all", iceServers: [] });
-  assert.deepEqual(callConfig({ ICE_SERVERS: '[{"urls":"stun:stun.example.org"}]' }).iceServers,
-    [{ urls: ["stun:stun.example.org"] }]);
 });

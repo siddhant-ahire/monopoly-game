@@ -27,7 +27,6 @@ test(
       PORT: "0",
       LOCAL_PORT: "",
       TLS_CERT: "",
-      ICE_SERVERS: "[]",
       LAN_TLS_PORT: "0",
     });
     await import("../local-cert.mjs");

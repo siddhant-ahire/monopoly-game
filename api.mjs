@@ -15,52 +15,7 @@ import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
-// In hybrid mode ICE chooses a route independently for each pair of players.
-export function callConfig({ CALL_MODE = "hybrid", ICE_SERVERS = "[]" } = process.env) {
-  if (CALL_MODE === "direct")
-    return { iceTransportPolicy: "all", iceServers: [] };
-  const hybrid = CALL_MODE === "hybrid";
-  if (!hybrid && CALL_MODE !== "relay") return null;
-
-  const iceServers = [];
-  const stun = new Set();
-  let entries;
-  try {
-    entries = JSON.parse(ICE_SERVERS);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(entries)) return null;
-  for (const entry of entries) {
-    const urls = [];
-    for (const url of [entry?.urls].flat()) {
-      if (typeof url !== "string") continue;
-      if (hybrid && /^stun:[^\s/?#@]+$/i.test(url)) stun.add(url);
-      const turn = /^(turns?):([^\s/?#@]+)(?:\?transport=(udp|tcp))?$/i.exec(url);
-      if (!turn || !entry.username || !entry.credential) continue;
-      urls.push(url);
-      // Existing Railway configs often contain just Coturn UDP and TCP URLs.
-      if (hybrid && /^turn$/i.test(turn[1]) && !/^tcp$/i.test(turn[3]))
-        stun.add("stun:" + turn[2]);
-    }
-    if (urls.length)
-      iceServers.push({ urls, username: entry.username, credential: entry.credential });
-  }
-  if (stun.size) iceServers.push({ urls: [...stun] });
-  if (!iceServers.length && (!hybrid || entries.length)) return null;
-  return { iceTransportPolicy: hybrid ? "all" : "relay", iceServers };
-}
-
-function relaySignal(payload) {
-  const candidate = payload?.candidate?.candidate;
-  const sdp = payload?.description?.sdp;
-  const relay = line => /\styp\s+relay(?:\s|$)/i.test(line);
-  if (payload?.candidate && (typeof candidate !== "string" || (candidate && !relay(candidate))))
-    return false;
-  return !payload?.description || (typeof sdp === "string" &&
-    sdp.split(/[\r\n]+/).every(line => !/^a=candidate:/i.test(line) || relay(line)));
-}
-
+const callsEnabled = () => process.env.CALL_MODE !== "off";
 const sessions = new Map(),
   rooms = new Map(),
   rates = new Map();
@@ -297,7 +252,7 @@ export async function api(req, res, next) {
         user,
         room: room?.code,
         edition: room?.game.edition,
-        rtc: user ? callConfig() : null,
+        rtc: user && callsEnabled() ? { iceServers: [] } : null,
       });
     if (["register", "login"].includes(path)) {
       const ip = req.socket.remoteAddress,
@@ -513,12 +468,8 @@ export async function api(req, res, next) {
       broadcast(room);
       return reply({ capacity });
     }
-    if (path === "retry" || path === "signal") {
-      const rtc = callConfig();
-      if (!rtc) return error("Calls disabled", 403);
-      if (path === "signal" && rtc.iceTransportPolicy === "relay" && !relaySignal(b.payload))
-        return error("TURN relay required", 403);
-    }
+    if ((path === "retry" || path === "signal") && !callsEnabled())
+      return error("Calls disabled", 403);
     if (path === "retry") {
       room.epoch++;
       broadcast(room);
