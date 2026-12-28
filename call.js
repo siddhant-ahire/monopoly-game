@@ -120,6 +120,12 @@ export function callPanel(panel, post, rtc, leave) {
   }
   const controls = { video: el("#camera"), audio: el("#microphone") };
   const track = (kind) => local.getTracks().find((t) => t.kind === kind);
+  const relayOnly = rtc?.iceTransportPolicy === "relay";
+  function mediaLocked() {
+    return !rtc || (relayOnly && ![...peers.values()].some(
+      link => link.pc.connectionState === "connected",
+    ));
+  }
   function send(payload, to) {
     if (stopped) return;
     for (const seat of to === undefined ? peers.keys() : [to]) {
@@ -135,7 +141,7 @@ export function callPanel(panel, post, rtc, leave) {
     for (const [kind, button] of Object.entries(controls)) {
       const active = !!track(kind),
         camera = kind === "video";
-      button.disabled = !rtc || button.dataset.busy === "true";
+      button.disabled = mediaLocked() || button.dataset.busy === "true";
       button.innerHTML = icon(
         camera ? (active ? Video : VideoOff) : active ? Mic : MicOff,
       );
@@ -356,15 +362,18 @@ export function callPanel(panel, post, rtc, leave) {
       paint();
       connectionStatus();
     }
-    link.timer = setTimeout(failLink, 20000);
+    if (relayOnly) link.timer = setTimeout(failLink, 20000);
     pc.onconnectionstatechange = () => {
       if (!valid()) return;
-      if (pc.connectionState === "failed") return failLink();
-      if (pc.connectionState === "disconnected") {
-        clearTimeout(link.timer);
-        link.timer = setTimeout(failLink, 5000);
+      if (relayOnly) {
+        if (pc.connectionState === "failed") return failLink();
+        if (pc.connectionState === "disconnected") {
+          clearTimeout(link.timer);
+          link.timer = setTimeout(failLink, 5000);
+        }
+        if (pc.connectionState === "connected") clearTimeout(link.timer);
+        paint();
       }
-      if (pc.connectionState === "connected") clearTimeout(link.timer);
       connectionStatus();
       if (pc.connectionState === "connected") send({ flags: flags() }, seat);
     };
@@ -472,6 +481,7 @@ export function callPanel(panel, post, rtc, leave) {
     disconnect() {
       epoch = null;
       closePeer();
+      if (relayOnly) { releaseMedia(); paint(); }
       status.textContent = roomText("पुन्हा जोडत आहे", "Reconnecting");
     },
     signal(data) {
@@ -493,7 +503,7 @@ export function callPanel(panel, post, rtc, leave) {
       }
       epoch = data.epoch;
       closePeer();
-      notice.textContent = "";
+      if (relayOnly) notice.textContent = "";
       const seats = data.users.map((_, i) => i).filter((i) => i !== data.seat);
       if (!seats.length) seats.push(1);
       for (const [index, seat] of seats.entries()) {
@@ -510,6 +520,7 @@ export function callPanel(panel, post, rtc, leave) {
             () => (status.textContent = roomText("पुन्हा जोडा", "Retry")),
           );
       }
+      if (relayOnly && !peers.size) releaseMedia();
       paint();
       connectionStatus();
     },

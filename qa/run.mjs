@@ -36,6 +36,7 @@ const env = {
   TMPDIR: temp,
   SHOTS: join(out, basename(temp)),
   GAME_DATA: join(temp, "accounts"),
+  ICE_SERVERS: "[]",
   SECURE_COOKIE: "0",
   HOST: "127.0.0.1",
   PORT: "0",

@@ -47,10 +47,19 @@ Serve the same Node process to both devices at a trusted HTTPS origin. A static 
 
 1. Run `npm ci && npm run build`. Serve with `npm start` behind an HTTPS reverse proxy. The default upstream is `127.0.0.1:4173`. Preserve the original Host header. Disable proxy buffering for `/api/events`, allow streaming, and use a timeout above 30 seconds.
 2. Set `SECURE_COOKIE=1` behind HTTPS. Choose a persistent private directory with `GAME_DATA` for account files. Keep the directory outside the public assets. Use one server replica. If terminating TLS in Node instead, set `TLS_CERT` and `TLS_KEY` to the full certificate chain and key file paths. Set `HOST` and `PORT` for the desired listener.
-3. Calls use direct WebRTC between each pair of players. The game server handles signaling. No STUN or TURN server is configured. Peers may learn each other's IP addresses. Calls can fail across NATs or restrictive networks even when the game works. Set `CALL_MODE=off` to disable call setup. Remove old `ICE_SERVERS` credentials from your deployment and reload all tabs after updating.
+3. Configure `ICE_SERVERS` with a JSON array of WebRTC ICE server entries. Calls default to `CALL_MODE=hybrid`. If Railway has an explicit `CALL_MODE=relay` override, change it to `hybrid` when deploying. WebRTC can select direct or relayed media for each pair. Peers may learn each other's IP addresses. An empty list permits direct calls only. Malformed JSON disables call setup. Hybrid accepts explicit STUN URLs and adds a STUN entry for each plain TURN UDP endpoint, without credentials or transport parameters. Example configuration
+   
+   ```json
+   [{"urls":["turn:relay.example.org:3478?transport=udp","turns:relay.example.org:5349"],"username":"temporary-user","credential":"temporary-password"}]
+   ```
+   Signed-in clients receive these entries. Use short-lived TURN credentials, never a relay signing secret. Audio and video use WebRTC. The game server forwards connection messages and does not record the call.
+
+   In hybrid mode direct calls can continue with Coturn offline. Set `CALL_MODE=relay` to require authenticated TURN for all calls. In that mode stopping the only relay cuts media. Allow time for browser disconnect detection and a five-second grace period before local capture stops. After restarting Coturn, use Reconnect and enable camera and microphone again. Relay traffic consumes server bandwidth for each pair of players.
+
+   Set `CALL_MODE=off` to disable call setup on the game server. For isolated local testing only, `CALL_MODE=direct` enables peer-to-peer calls without TURN. Restart the game server after configuration changes and reload all tabs. Old direct calls need to be closed separately.
 4. Share the HTTPS address and room code privately. Each player must sign in separately. Public account registration is enabled, so limit access to trusted testers during a private trial.
 
-For Docker, build with `docker build -t mumbai-game .` and run behind the same HTTPS proxy with `docker run --rm -p 127.0.0.1:4173:4173 -v mumbai-users:/accounts mumbai-game`.
+For Docker, build with `docker build -t mumbai-game .` and run behind the same HTTPS proxy with `docker run --rm -p 127.0.0.1:4173:4173 -v mumbai-users:/accounts -e ICE_SERVERS mumbai-game`.
 
 ## Checks
 
