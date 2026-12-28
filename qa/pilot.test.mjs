@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh } from "../match.mjs";
-import { syncPilot, tickPilot, playMove, canRemove } from "../pilot.mjs";
+import { syncPilot, tickPilot, playMove, canRemove, votePilot, ballotState } from "../pilot.mjs";
 
 function room() {
   const r = {
@@ -22,15 +22,15 @@ function step(r, dice = 0) {
   assert(tickPilot(r, now, () => dice));
   syncPilot(r, now);
 }
-test("60s grace survives unrelated events, double six runs once, reconnect stops automation", () => {
+test("15s grace survives unrelated events, double six runs once, reconnect stops automation", () => {
   const r = room(),
     g = r.game;
-  assert.equal(r.pilot.due, 60000);
-  syncPilot(r, 50000);
-  assert(!tickPilot(r, 59999));
-  assert(tickPilot(r, 60000, () => 5));
-  assert(!tickPilot(r, 60000));
-  syncPilot(r, 60000);
+  assert.equal(r.pilot.due, 15000);
+  syncPilot(r, 10000);
+  assert(!tickPilot(r, 14999));
+  assert(tickPilot(r, 15000, () => 5));
+  assert(!tickPilot(r, 15000));
+  syncPilot(r, 15000);
   assert.equal(g.phase, "buy");
   assert(r.pilot.running);
   step(r);
@@ -38,7 +38,7 @@ test("60s grace survives unrelated events, double six runs once, reconnect stops
   assert.equal(g.turn, 1);
   assert.equal(r.absent[1].rounds, 0);
   r.streams[1] = true;
-  syncPilot(r, 62000);
+  syncPilot(r, 17000);
   assert(!tickPilot(r, 80000));
   assert.equal(g.rev, 2);
   assert.equal(r.absent[1], null);
@@ -87,8 +87,8 @@ test("An offline owner cannot waive rent or spend their next turn's grace", () =
   assert.equal(g.phase, "due");
   assert(!r.pilot);
   assert(playMove(r, 0, "pay", g.rev));
-  syncPilot(r, 61000);
-  assert.equal(r.pilot.due, 121000);
+  syncPilot(r, 16000);
+  assert.equal(r.pilot.due, 31000);
   assert.equal(r.absent[1].rounds, 0);
 });
 test("No offline trades, cancel pending rescue offer without transfers", () => {
@@ -169,4 +169,53 @@ test("Auto Pilot uses a single die on 6×6 and keeps a six after buying", () => 
   step(r, 0);
   assert.deepEqual(r.game.motion.dice, [1]);
   assert.equal(r.game.players[1].pos, 7);
+});
+
+function cast(r, who, enable = true) {
+  return votePilot(r, who, {
+    user: "B", vote: true, enable, version: r.voteVersion, rev: r.game.rev,
+  });
+}
+
+test("No online timeout, then 15 seconds after unanimity, restore votes survive bot moves", () => {
+  const r = room();
+  r.streams[1] = true;
+  syncPilot(r, 0);
+  assert(!tickPilot(r, 999999));
+  assert(cast(r, 0));
+  assert(!cast(r, 1));
+  assert(!r.pilot);
+  assert(cast(r, 2));
+  syncPilot(r, 100);
+  assert(!playMove(r, 1, "roll", 0));
+  assert(cast(r, 0, false));
+  r.streams[1] = null;
+  syncPilot(r, 1000);
+  r.streams[1] = true;
+  syncPilot(r, 12000);
+  assert(!tickPilot(r, 15099));
+  step(r);
+  assert.equal(r.game.phase, "buy");
+  assert.deepEqual(ballotState(r)[1].votes, ["Host"]);
+  assert(!playMove(r, 1, "buy", r.game.rev));
+  assert(cast(r, 2, false));
+  syncPilot(r, 15200);
+  assert(!tickPilot(r, 30000));
+  assert(playMove(r, 1, "buy", r.game.rev));
+});
+
+test("Acting clears pending votes, eliminated players do not vote", () => {
+  const r = room();
+  r.streams[1] = true;
+  syncPilot(r);
+  assert(cast(r, 0));
+  assert(playMove(r, 1, "roll", 0, undefined, () => 0));
+  syncPilot(r);
+  assert.deepEqual(ballotState(r)[1].votes, []);
+  r.game.players[2].out = true;
+  syncPilot(r);
+  assert(!cast(r, 2));
+  assert(cast(r, 0));
+  syncPilot(r);
+  assert(r.pilot);
 });

@@ -251,17 +251,62 @@ export async function online({ render, motion, results, previewBoard, landing })
     });
     $(".roomhead").insertAdjacentHTML(
       "afterend",
-      '<div class="seats" id="occupancy"></div><div id="away"></div>',
+      '<div class="seats" id="occupancy"></div><div id="away"></div><div id="bot-votes"></div>',
     );
     let countdown;
+    function showVotes(data) {
+      const box = $("#bot-votes");
+      box.replaceChildren();
+      const me = data.users[data.seat];
+      data.ballots?.forEach((ballot, j) => {
+        if (!ballot) return;
+        const { automated, votes, voters, version } = ballot;
+        const canVote = voters.includes(me);
+        if (!automated && !canVote && !votes.length) return;
+        const user = data.users[j], voted = votes.includes(me);
+        const row = document.createElement("div");
+        row.className = automated ? "bot-active" : "";
+        const count = votes.length + "/" + voters.length;
+        row.innerHTML = bi(
+          user + (automated ? " · बॉट सुरू" : " · बॉटसाठी मते") + " · " + count,
+          user + (automated ? " · Bot on · Restore " : " · Bot votes ") + count,
+        );
+        if (canVote) {
+          const button = document.createElement("button");
+          button.dataset.botSeat = j;
+          button.setAttribute("aria-pressed", String(voted));
+          button.innerHTML = voted ? bi("मत मागे घ्या", "Undo vote")
+            : automated ? bi("नियंत्रण परत द्या", "Vote to restore")
+              : bi("बॉटसाठी मत द्या", "Vote for bot");
+          button.onclick = async () => {
+            if (paused || closed || animating) return;
+            button.disabled = true;
+            try {
+              await post("pilotVote", {
+                code: data.code, user, version, rev: data.game.rev,
+                enable: !automated, vote: !voted,
+              });
+            } catch (e) {
+              $("#notice").textContent = e.message;
+              button.disabled = false;
+            }
+          };
+          row.append(button);
+        }
+        box.append(row);
+      });
+    }
     function showAway(data) {
+      showVotes(data);
       clearInterval(countdown);
       const box = $("#away"),
         { pilot, users, online, game, offlineRounds, seat } = data;
       box.replaceChildren();
       if (game.over || !data.ready) return;
       users.forEach((name, j) => {
-        if (online[j] || game.players[j].out) return;
+        const bot = data.ballots?.[j]?.automated;
+        if ((online[j] && !bot) || game.players[j].out) return;
+        if (bot && online[j] && pilot?.seat !== j) return;
         const row = document.createElement("div");
         const label = document.createElement("span");
         row.append(label);
@@ -276,7 +321,7 @@ export async function online({ render, motion, results, previewBoard, landing })
             );
             label.innerHTML = bi(
               name + " · " + seconds + " सेकंदांत स्वयंचलित खेळ",
-              "Offline · Auto Pilot in " + seconds + "s",
+              (bot ? "Bot" : "Offline") + " · Auto Pilot in " + seconds + "s",
             );
           };
           update();
@@ -286,7 +331,7 @@ export async function online({ render, motion, results, previewBoard, landing })
             pilot?.seat === j
               ? bi(name + " · स्वयंचलित खेळ", "Auto Pilot playing")
               : bi(name + " · ऑफलाइन", "Offline · " + rounds + " / 5 rounds");
-        if (seat === 0 && j > 0 && rounds >= 5) {
+        if (!online[j] && seat === 0 && j > 0 && rounds >= 5) {
           const kick = document.createElement("button");
           kick.innerHTML = bi("हटवा", "Remove");
           kick.onclick = async () => {
@@ -346,7 +391,7 @@ export async function online({ render, motion, results, previewBoard, landing })
         };
     }
     async function act(action, assets) {
-      if (paused || animating || closed) return;
+      if (paused || animating || closed || latest.ballots?.[latest.seat]?.automated) return;
       roll.disabled = true;
       prompt.querySelectorAll("button").forEach((b) => (b.disabled = true));
       try {
@@ -363,7 +408,9 @@ export async function online({ render, motion, results, previewBoard, landing })
     }
     function draw() {
       if (!latest || closed || animating) return;
-      const { game: g, seat, users, online } = latest;
+      const { game: g, seat, users, ballots } = latest;
+      const automated = ballots?.[seat]?.automated;
+      const online = latest.online.map((on, j) => on && !ballots?.[j]?.automated);
       viewBoard(g);
       const i = g.turn,
         n = g.players[i].pos,
@@ -372,9 +419,9 @@ export async function online({ render, motion, results, previewBoard, landing })
       const owner = users[g.owners[n]],
         due = money(rentFor(g, n));
       const active = phase === "request" ? g.owners[n] : i;
-      const missing = online.findIndex((v, k) => !v && !g.players[k].out);
+      const missing = latest.online.findIndex((v, k) => !v && !g.players[k].out);
       const bankAction =
-        phase === "roll" && seat === i && !paused && !g.over && latest.ready
+        phase === "roll" && seat === i && !automated && !paused && !g.over && latest.ready
           ? (action, assets) => {
               if (latest.game.rev === g.rev && latest.seat === seat)
                 act(action, assets);
@@ -405,11 +452,11 @@ export async function online({ render, motion, results, previewBoard, landing })
         prompt.innerHTML =
           "<div><b>" + users[i] + "</b>" + bi(t.mr, t.en) + "</div>" +
           eventCard(g, g.card);
-        if (seat === i && g.card[3] === "choose") {
+        if (!automated && seat === i && g.card[3] === "choose") {
           destinationPicker(prompt, g, destination => {
             if (g.rev === latest.game.rev) act("continue", { destination });
           });
-        } else if (seat === i) {
+        } else if (!automated && seat === i) {
           prompt.insertAdjacentHTML("beforeend", '<footer><button data-action="continue">' +
             bi("पुढे जा", "Continue") + "</button></footer>");
           prompt.querySelector("button").onclick = () => act("continue");
@@ -433,13 +480,13 @@ export async function online({ render, motion, results, previewBoard, landing })
             "Trade · Waiting for " + users[d.to],
           ) +
           dealSummary(g, d, users) +
-          (seat === d.to
+          (!automated && seat === d.to
             ? '<footer><button data-action="accept">' +
               bi("मान्य", "Accept") +
               '</button><button data-action="reject">' +
               bi("नकार", "Decline") +
               "</button></footer>"
-            : seat === i
+            : !automated && seat === i
               ? '<footer><button data-action="cancel">' +
                 bi("रद्द करा", "Cancel offer") +
                 "</button></footer>"
@@ -453,7 +500,7 @@ export async function online({ render, motion, results, previewBoard, landing })
       }
       if (latest.pilot) {
         roll.innerHTML = bi(
-          users[latest.pilot.seat] + " · ऑफलाइन",
+          users[latest.pilot.seat] + (ballots?.[latest.pilot.seat]?.automated ? " · बॉट" : " · ऑफलाइन"),
           latest.pilot.running
             ? "Auto Pilot playing"
             : "Waiting for " + users[latest.pilot.seat] + " · Auto Pilot",

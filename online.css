@@ -402,6 +402,7 @@ body.live #prompt > div {
   background: #ffda77;
   color: #142f53;
 }
+#bot-votes > div,
 #away > div {
   display: flex;
   align-items: center;
@@ -415,10 +416,12 @@ body.live #prompt > div {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
+#bot-votes small,
 #away small {
   font-size: 12px;
   color: #804814;
 }
+#bot-votes button,
 #away button {
   padding: 6px 10px;
   background: white;
@@ -531,3 +534,20 @@ body.live #prompt > div {
   color: #075644;
   box-shadow: 0 4px #a2dfc8;
 }
+
+#bot-votes > div {
+  background: #eef5ff;
+  color: #183f72;
+  flex-wrap: wrap;
+}
+#bot-votes > div.bot-active { background: #e2f7f2; color: #136454; }
+#bot-votes > div > span { flex: 1 1 105px; min-width: 0; }
+#bot-votes small { color: inherit; display: block; }
+#bot-votes button {
+  border-color: #bed9ff;
+  color: #125ebf;
+  min-height: 40px;
+  max-width: 100%;
+  white-space: normal;
+}
+#bot-votes button[aria-pressed="true"] { background: #175fc7; color: white; }

@@ -91,8 +91,8 @@ const lessons = [
     Users,
     "स्वयंचलित खेळ",
     "Auto Pilot",
-    "ऑफलाइन खेळाडूच्या चालीसाठी ६० सेकंद थांबल्यावर संगणक फासे टाकतो, भाडे भरतो आणि खरेदी किंवा बांधकामासाठी ₹१,००० शिल्लक ठेवतो. पैसे कमी पडल्यास आधी तारण, नंतर विक्री. ऑफलाइन व्यवहार बंद असतात. परत आल्यावर नियंत्रण तुमचे. सलग पाच फेऱ्यांनंतर यजमान ऑफलाइन खेळाडूला काढू शकतो.",
-    "After 60 seconds offline on your turn, Auto Pilot rolls, pays rent and keeps ₹1,000 in reserve when buying or upgrading. It mortgages before selling to cover deficits. No trades while offline. Rejoin to take control. The host can remove a guest after five consecutive offline turns.",
+    "ऑफलाइन खेळाडूच्या चालीसाठी १५ सेकंद थांबल्यावर संगणक फासे टाकतो, भाडे भरतो आणि खरेदी किंवा बांधकामासाठी ₹१,००० शिल्लक ठेवतो. पैसे कमी पडल्यास आधी तारण, नंतर विक्री. ऑफलाइन व्यवहार बंद असतात. परत आल्यावर नियंत्रण तुमचे. ऑनलाइन खेळाडूला वेळेचे बंधन नाही. त्याच्या निर्णयाची वाट पाहताना इतर सर्व सक्रिय मानवी खेळाडूंच्या मताने बॉट सुरू करता येतो. नियंत्रण परत देण्यासाठी पुन्हा सर्वांची संमती आवश्यक आहे. सलग पाच फेऱ्यांनंतर यजमान ऑफलाइन खेळाडूला काढू शकतो.",
+    "After 15 seconds offline on your turn, Auto Pilot rolls, pays rent and keeps ₹1,000 in reserve when buying or upgrading. It mortgages before selling to cover deficits. No trades while offline. Rejoin to end offline automation. Online players have no time limit. While waiting for a decision, all other active human players must vote to enable a bot. It acts after 15 seconds. Only a new unanimous vote restores control, even after reconnecting. The host can remove a guest after five consecutive offline turns.",
   ],
   [
     Dices,

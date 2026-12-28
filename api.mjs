@@ -10,7 +10,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { syncPilot, tickPilot, playMove, canRemove } from "./pilot.mjs";
+import { syncPilot, tickPilot, playMove, canRemove, ballotState, votePilot } from "./pilot.mjs";
 import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
@@ -164,6 +164,7 @@ function broadcast(r, connectingSeat) {
     r.timer.unref();
   }
 
+  const ballots = ballotState(r);
   r.streams.forEach((stream, i) =>
     send(stream?.res, {
       type: "state",
@@ -173,6 +174,7 @@ function broadcast(r, connectingSeat) {
       users: r.users,
       capacity: r.capacity,
       online: r.streams.map(Boolean),
+      ballots,
       ready: !!r.ready,
       offlineRounds: r.absent.map((a) => a?.rounds ?? 0),
       pilot: r.pilot
@@ -484,6 +486,11 @@ export async function api(req, res, next) {
     }
     if (room.streams[i]?.token !== token)
       return error("Reconnect to the room", 409);
+    if (path === "pilotVote") {
+      if (!votePilot(room, i, b)) return error("Vote changed or unavailable", 409);
+      broadcast(room);
+      return reply();
+    }
     if (path === "chat") {
       const text = typeof b.text === "string" && b.text.trim();
       if (!text || text.length > 300) return error("Enter 1–300 characters");

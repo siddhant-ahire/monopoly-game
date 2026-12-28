@@ -24,7 +24,7 @@ test(
       let src = await readFile(new URL("../" + f, import.meta.url), "utf8");
       if (f === "pilot.mjs")
         src = src
-          .replace(/grace\s*=\s*60000/, "grace = 20")
+          .replace(/grace\s*=\s*15000/, "grace = 20")
           .replace(/stepDelay\s*=\s*1800/, "stepDelay = 10");
       if (f === "match.mjs")
         src = src.replace("random = randomInt", "random = () => 0");

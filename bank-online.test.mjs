@@ -34,7 +34,7 @@ if (pilot) {
   const source = await readFile("pilot.mjs", "utf8");
   await writeFile(
     tmp + "/pilot.mjs",
-    source.replace(/grace\s*=\s*60000/, "grace = 3000"),
+    source.replace(/grace\s*=\s*15000/, "grace = 3000"),
   );
   engine = engine.replace("random = randomInt", "random = () => 0");
 }
@@ -173,6 +173,14 @@ try {
   if (pilot) {
     await host.click("[data-action=buy]");
     await guest.waitForSelector("#roll:enabled");
+    const vote = host.locator('[data-bot-seat="1"]');
+    await vote.click();
+    await guest.waitForSelector("#roll:disabled");
+    await guest.locator("#bot-votes .bot-active").waitFor();
+    assert.equal(await guest.locator("#bot-votes button").count(), 0);
+    await host.locator("#bot-votes .bot-active button").click();
+    await guest.waitForSelector("#roll:enabled");
+    console.log("Mobile bot vote, action lock and unanimous restore verified");
     const url = guest.url();
     await guest.goto("about:blank");
     await host.getByText(/Offline · Auto Pilot in/).waitFor();

@@ -113,6 +113,45 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await stream("ended");
     },
   );
+  await t.test("Three independent votes enable and restore a bot, even across reconnect", async () => {
+    const { code } = await a.post("create", { capacity: 4 });
+    const host = await a.events();
+    for (const player of [b,c,d]) {
+      await player.post("join", { code });
+      await player.events();
+    }
+    const initial = await host("state", s => s.ready);
+    const ballot = initial.ballots[0];
+    assert.equal(ballot.voters.length, 3);
+    const body = { code, user: initial.users[0], enable: true, vote: true,
+      version: ballot.version, rev: 0 };
+    await a.post("pilotVote", body, 409);
+    await b.post("pilotVote", body);
+    await b.post("pilotVote", body, 409);
+    await b.post("pilotVote", { ...body, vote: false });
+    await b.post("pilotVote", body);
+    await c.post("pilotVote", body);
+    const partial = await host("state", s => s.ballots[0].votes.length === 2);
+    assert.equal(partial.pilot, null);
+    await d.post("pilotVote", body);
+    const bot = await host("state", s => s.ballots[0].automated);
+    assert.equal(bot.pilot.remaining, 15000);
+    assert.equal(bot.ballots[0].votes.length, 0);
+    await a.post("move", { code, rev: 0, action: "roll" }, 409);
+    const again = await a.events();
+    assert((await again()).ballots[0].automated);
+    const restore = { ...body, enable: false, version: bot.ballots[0].version };
+    await a.post("pilotVote", restore, 409);
+    await b.post("pilotVote", restore);
+    await c.post("pilotVote", restore);
+    assert((await again("state", s => s.ballots[0].votes.length === 2)).pilot);
+    await d.post("pilotVote", restore);
+    const restored = await again("state", s => !s.pilot);
+    assert(!restored.ballots[0].automated);
+    await b.post("pilotVote", body, 409);
+    await a.post("move", { code, rev: 0, action: "roll" });
+    await a.post("leave", { code });
+  });
   let code, host, guest;
   await t.test(
     "Capacity, normalized code, duplicate join, full vs missing, host only resize",

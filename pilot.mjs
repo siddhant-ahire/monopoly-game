@@ -7,7 +7,7 @@ import {
   saleValue,
 } from "./data.js";
 
-const grace = 60000,
+const grace = 15000,
   stepDelay = 1800;
 export function chooseAction(g) {
   const p = g.players[g.turn],
@@ -51,11 +51,58 @@ export function canRemove(r, i) {
   );
 }
 
+// Votes follow members, independently of seat changes and offline counters.
+const bot = (r, i) => r.bots?.get(r.users[i]);
+const human = (r, i) => !!r.streams[i] && !bot(r, i);
+const controller = (r, i) => bot(r, i) || r.absent[i];
+
+export function ballotState(r) {
+  return r.users.map((name, i) => {
+    const automated = !!bot(r, i);
+    if (r.game.over || r.game.players[i].out || !r.ready ||
+        (!automated && (!r.streams[i] || pendingSeat(r) !== i))) return null;
+    const voters = r.users.filter((_, j) =>
+      j !== i && !r.game.players[j].out && !bot(r, j));
+    const votes = [...(r.votes.get(name) || [])];
+    return { automated, voters, votes, version: r.voteVersion };
+  });
+}
+
+export function votePilot(r, who, { user, enable, vote, version, rev }) {
+  const target = r.users.indexOf(user);
+  if (target < 0 || !human(r, who) || typeof vote !== "boolean") return false;
+  const ballot = ballotState(r)[target];
+  const voter = r.users[who];
+  if (!ballot || version !== ballot.version || enable !== !ballot.automated ||
+      (enable && rev !== r.game.rev) || !ballot.voters.includes(voter) ||
+      ballot.votes.includes(voter) === vote) return false;
+  const votes = r.votes.get(user) || new Set();
+  if (vote) votes.add(voter);
+  else votes.delete(voter);
+  r.votes.set(user, votes);
+  if (ballot.voters.every(name => votes.has(name))) {
+    if (enable) r.bots.set(user, {});
+    else r.bots.delete(user);
+    r.votes.clear();
+    r.voteVersion++;
+    r.game.logs.unshift(enable
+      ? [user + " · मतदानाने बॉट सुरू", user + " · Bot enabled by vote", target]
+      : [user + " · नियंत्रण परत", user + " · Control restored by vote", target]);
+    r.game.logs.splice(30);
+  }
+  return true;
+}
+
 export function playMove(r, who, action, rev, assets, random) {
+  if (bot(r, who)) return false;
+  return applyMove(r, who, action, rev, assets, random);
+}
+
+function applyMove(r, who, action, rev, assets, random) {
   const g = r.game,
     i = g.turn;
-  if (action === "offer" && !r.streams[assets?.to]) return false;
-  if (action === "accept" && (!r.streams[i] || !r.streams[who])) return false;
+  if (action === "offer" && !human(r, assets?.to)) return false;
+  if (action === "accept" && (!human(r, i) || !human(r, who))) return false;
   if (!move(g, r.users, who, action, rev, random, assets)) return false;
   if (g.turn !== i && r.absent[i]) r.absent[i].rounds++;
   return true;
@@ -63,7 +110,7 @@ export function playMove(r, who, action, rev, assets, random) {
 
 function pendingSeat(r) {
   const g = r.game;
-  return g.phase === "trade" && !r.streams[g.turn] ? g.turn : actor(g);
+  return g.phase === "trade" && !human(r, g.turn) ? g.turn : actor(g);
 }
 
 // Called before each broadcast. A deadline belongs to a player, not a connection
@@ -78,8 +125,26 @@ export function syncPilot(r, now = Date.now()) {
     if (connection) r.absent[i] = null;
     else r.absent[i] ??= { rounds: 0 };
   });
-  const i = pendingSeat(r),
-    away = r.absent[i];
+  r.bots ??= new Map();
+  r.votes ??= new Map();
+  r.voteVersion ??= 0;
+  const roster = JSON.stringify(r.users.filter((_, j) => !g.players[j].out));
+  if (r.roster !== roster) {
+    r.roster = roster;
+    r.votes.clear();
+    r.voteVersion++;
+    for (const name of r.bots.keys()) {
+      const j = r.users.indexOf(name);
+      if (j < 0 || g.players[j].out) r.bots.delete(name);
+    }
+  }
+  const i = pendingSeat(r), away = controller(r, i);
+  // Only restore votes survive an action by the target.
+  for (const name of r.votes.keys()) {
+    if (!r.bots.has(name) && (r.users[i] !== name || r.voteRev !== g.rev || away))
+      r.votes.delete(name);
+  }
+  r.voteRev = g.rev;
   if (
     !r.ready ||
     g.over ||
@@ -112,8 +177,7 @@ export function tickPilot(r, now = Date.now(), random) {
     now < timer.due ||
     timer.rev !== g.rev ||
     timer.seat !== pendingSeat(r) ||
-    r.streams[timer.seat] ||
-    r.absent[timer.seat] !== timer.away
+    controller(r, timer.seat) !== timer.away
   )
     return false;
   const [action, assets] =
@@ -122,7 +186,7 @@ export function tickPilot(r, now = Date.now(), random) {
       : chooseAction(g);
   const round = g.round,
     turnOwner = g.players[g.turn];
-  if (!playMove(r, timer.seat, action, g.rev, assets, random)) return false;
+  if (!applyMove(r, timer.seat, action, g.rev, assets, random)) return false;
   timer.away.automaticRound = round;
   timer.away.turnOwner = turnOwner;
   if (!timer.running) {
