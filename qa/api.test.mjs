@@ -113,6 +113,31 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await stream("ended");
     },
   );
+  await t.test("Lucky Dice gates gameplay and preserves rolls across reconnect", async () => {
+    const { code } = await a.post("create", { capacity: 2, lucky: true });
+    const host = await a.events();
+    await b.post("join", { code });
+    await b.events();
+    const state = await host("state", s => s.opening);
+    assert(!state.ready);
+    assert.equal(state.pilot, null);
+    const { round, due } = state.opening;
+    const request = { code, round, due };
+    await a.post("move", { code, rev: 0, action: "roll" }, 409);
+    await a.post("resize", { code, capacity: 3 }, 409);
+    await a.post("luckyRoll", request);
+    await a.post("luckyRoll", request, 409);
+    const rolled = await host("state", s => s.opening.dice[0]);
+    const refresh = await a.events();
+    assert.deepEqual((await refresh()).opening.dice, rolled.opening.dice);
+    await b.post("luckyRoll", { ...request, round: 2 }, 409);
+    await b.post("luckyRoll", request);
+    const reveal = await refresh("state", s => s.opening.phase === "reveal");
+    assert(reveal.opening.dice.every(d => d.length === 2));
+    assert.equal(reveal.game.rev, 0);
+    assert(reveal.game.players.every(p => p.pos === 0));
+    await a.post("leave", { code });
+  });
   await t.test("Three independent votes enable and restore a bot, even across reconnect", async () => {
     const { code } = await a.post("create", { capacity: 4 });
     const host = await a.events();

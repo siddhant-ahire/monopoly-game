@@ -1,3 +1,4 @@
+import { luckyPanel } from "./lucky";
 import { eventCard, destinationPicker } from "./event-card";
 import { roomText } from "./room-labels.js";
 import { pickerHTML, setupWorld } from "./world-picker.js";
@@ -146,6 +147,7 @@ export async function online({ render, motion, results, previewBoard, landing })
       await post(path, {
         code: $("#code").value,
         capacity: Number($("#capacity").value),
+        lucky: $("#turn-order").value === "lucky",
         size: Number($("#board-size").value),
         edition: lobby.querySelector(".world-picker").edition?.id,
         roundLimit: readLimit(lobby),
@@ -168,6 +170,7 @@ export async function online({ render, motion, results, previewBoard, landing })
   <h2>${bi("नमस्कार, " + session.user, "Welcome, " + session.user)}</h2>
   <p>${bi("मित्राला कोड पाठवा", "Create a room and share its code")}</p>
   ${pickerHTML}${modePicker(true)}${boardPicker(9)}<label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
+  <label class="seats">${bi("खेळाचा क्रम", "Turn order")}<select id="turn-order" aria-label="Turn order"><option value="lucky">Lucky Dice</option><option value="join">Join order</option></select></label>
   ${budgetPicker()}
   <button id="create" class="primary">${bi("खोली तयार करा", "Create room")}</button>
   <form><label>${bi("मित्राचा कोड", "Friend’s room code")}<input id="code" maxlength="32" autocapitalize="characters" spellcheck="false" required autocomplete="off" placeholder="XXXXXXXXXX"></label>
@@ -207,6 +210,7 @@ export async function online({ render, motion, results, previewBoard, landing })
       '<section id="prompt" class="panel" hidden></section>',
     );
     const prompt = $("#prompt");
+    const showLucky = luckyPanel(post);
     let latest,
       seen = -1,
       animating = false,
@@ -428,12 +432,19 @@ export async function online({ render, motion, results, previewBoard, landing })
             }
           : null;
       render(g, users, seat, bankAction, online);
+      showLucky(latest);
+      if (g.order) {
+        const buttons = document.querySelectorAll("#players .player");
+        g.order.forEach((player, index) => {
+          buttons[player].dataset.rank = "#" + (index + 1);
+        });
+      }
       roll.hidden = false;
       roll.disabled = true;
       prompt.hidden = true;
       prompt.innerHTML = "";
       if (!g.over && (paused || !latest.ready)) {
-        roll.innerHTML = paused
+        roll.innerHTML = latest.opening ? bi("लकी डाइस", "Lucky Dice") : paused
           ? bi("पुन्हा जोडत आहे", "Reconnecting…")
           : missing !== -1
             ? bi("पुन्हा जोडण्याची प्रतीक्षा", "Waiting for " + users[missing])

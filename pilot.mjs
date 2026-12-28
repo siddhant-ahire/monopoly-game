@@ -117,7 +117,8 @@ function pendingSeat(r) {
 // or a seat number. Unrelated room events must not restart the countdown.
 export function syncPilot(r, now = Date.now()) {
   const g = r.game;
-  if (!g.rev) {
+  if (r.opening) r.ready = false;
+  else if (!g.rev) {
     if (r.users.length !== r.capacity) r.ready = false;
     else if (r.streams.every(Boolean)) r.ready = true;
   } else r.ready = true;

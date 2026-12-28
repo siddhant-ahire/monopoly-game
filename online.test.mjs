@@ -102,6 +102,7 @@ async function register(p, name) {
 try {
   await Promise.all([register(a, "Asha"), register(b, "Ravi")]);
   await a.selectOption("#capacity", "3");
+  await a.selectOption("#turn-order", "join");
   await a.click("#create");
   await a.waitForFunction(
     () => document.querySelector("#copy span")?.textContent.length === 10,

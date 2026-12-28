@@ -217,6 +217,7 @@ try {
   await a.click(".board-link .close");
   await a.click(".world-apply");
   await a.waitForSelector('#board[data-edition="IN:1259229"]');
+  await a.selectOption("#turn-order", "join");
   await a.click("#create");
   await a.waitForSelector("#copy span");
   assert.match(await panels(a), /प्रतीक्षा · Waiting/);

@@ -77,6 +77,7 @@ try {
     client("MusicA", 1360),
     client("MusicB", 390),
   ]);
+  await a.selectOption("#turn-order", "join");
   await a.click("#create");
   await a.waitForSelector("#copy span");
   await b.fill("#code", await a.innerText("#copy span"));

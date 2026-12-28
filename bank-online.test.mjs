@@ -96,6 +96,7 @@ try {
   }
   await Promise.all([register(host, "Host"), register(guest, "Guest")]);
   if (passes) await host.selectOption("#capacity", "3");
+  await host.selectOption("#turn-order", "join");
   await host.click("#create");
   await host.waitForFunction(
     () => document.querySelector("#copy span")?.textContent.length === 10,

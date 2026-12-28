@@ -1,0 +1,59 @@
+#lucky {
+  width: min(440px, 94vw);
+  max-height: 94dvh;
+  padding: 19px;
+  color: #122f56;
+  border: 1px solid white;
+  border-radius: 26px;
+  background: linear-gradient(#e5f4ff, white 180px);
+  box-shadow: 0 20px 68px #102b5966;
+  text-align: center;
+}
+#lucky::backdrop { background: #09274899; backdrop-filter: blur(5px); }
+#lucky .lucky-emblem {
+  display: grid; place-items: center; margin: 0 auto 8px;
+  width: 50px; height: 50px; border-radius: 17px;
+  background: linear-gradient(155deg,#3997ff,#1254dc); color: white;
+  box-shadow: 0 4px 0 #1445af; transform: rotate(-7deg);
+}
+#lucky[data-phase=result] .lucky-emblem { background: #ffcf42; color: #573311; box-shadow: 0 4px 0 #df8e12; }
+#lucky h2 { justify-content: center; margin: 12px 0 4px; }
+#lucky small { display: block; color: inherit; font-size: .82em; }
+#lucky p { margin: 0 auto 14px; color: #426086; font-size: 15px; overflow-wrap: anywhere; }
+#lucky ol { display: grid; gap: 6px; padding: 0; margin: 0; }
+#lucky li {
+  display: flex; align-items: center; gap: 8px; min-height: 45px;
+  padding: 7px 10px; border-radius: 12px; border-left: 5px solid var(--seat);
+  background: #edf4fc; font: 700 16px/1.25 Outfit, Mukta, sans-serif;
+}
+#lucky li.tied, #lucky[data-phase=result] li:first-child { background: #fff0bc; }
+#lucky li b { color: #2563bc; font-size: 14px; }
+#lucky li strong { min-width: 26px; }
+.lucky-name { text-align:left; overflow-wrap:anywhere; margin-right:auto; }
+.lucky-wait { color: #7198bf; letter-spacing: 3px; }
+.lucky-faces { display:flex; gap:5px; }
+.lucky-die {
+  display:grid; grid-template:repeat(3,1fr) / repeat(3,1fr); place-items:center;
+  background: white; border-radius:6px; box-shadow:0 3px 0 #acbfd8, 0 4px 6px #20417726;
+  width:26px; height:26px; padding:3px;
+}
+.lucky-die i { background:#193660; width:5px; height:5px; border-radius:50%; }
+#lucky .lucky-action { position:sticky; bottom:0; background:white; padding-top:12px; }
+#lucky button { width:100%; background:#1666e9; color:white; font-weight:800; border-radius:14px; padding:10px; box-shadow:0 4px #114bb0; }
+#lucky [role=status] { display:flex; align-items:center; justify-content:center; gap:10px; color:#45638a; font-size:15px; margin-top:10px; }
+@media (prefers-reduced-motion:no-preference) {
+  #lucky[data-phase=roll] .rolling .lucky-die, #lucky[data-phase=reveal] li:not(.locked) .lucky-die {
+    animation: lucky-toss .58s ease-out;
+  }
+  @keyframes lucky-toss {
+    from { transform: translateY(-14px) rotate(-230deg); }
+    62% { transform: translateY(2px) rotate(14deg); }
+    82% { transform: translateY(-5px) rotate(-8deg); }
+  }
+}
+.player[data-rank] { position: relative; }
+.player[data-rank]::after {
+  content: attr(data-rank); position:absolute; bottom:2px; left:4px;
+  padding:1px 4px; border-radius:6px; background:#15365f; color:white;
+  font:700 11px Outfit,sans-serif;
+}

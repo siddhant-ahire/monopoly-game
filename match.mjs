@@ -3,6 +3,7 @@ import {
   boardFor,
   defaultBudget,
   rollDice,
+  diceTotal,
   bonusLog,
   atRoundLimit,
   canUpgrade,
@@ -48,6 +49,18 @@ export function fresh(
     rev: 0,
   };
 }
+// Seat indices still identify the host, assets, budgets and connections.
+function successor(g, leaving = -1) {
+  const order = g.order ?? g.players.map((_, i) => i);
+  const start = order.indexOf(g.turn);
+  for (let offset = 1; offset <= order.length; offset++) {
+    const seat = order[(start + offset) % order.length];
+    if (seat !== leaving && !g.players[seat].out)
+      return { seat, wrapped: start + offset >= order.length };
+  }
+  return { seat: order.find(i => i !== leaving), wrapped: true };
+}
+
 export function actor(g) {
   return g.phase === "trade"
     ? g.deal.to
@@ -117,19 +130,17 @@ export function move(
       return;
     }
     delete g.bonus;
-    let next = (i + 1) % g.players.length;
-    while (g.players[next].out && next !== i)
-      next = (next + 1) % g.players.length;
+    const { seat: next, wrapped } = successor(g);
     if (
       g.players.filter((p) => !p.out).length <= 1 ||
-      (atRoundLimit(g) && next <= i)
+      (atRoundLimit(g) && wrapped)
     ) {
       g.over = true;
       g.phase = "end";
       return;
     }
     g.turn = next;
-    if (next <= i) g.round++;
+    if (wrapped) g.round++;
     g.phase = "roll";
   };
   const commit = () => {
@@ -362,6 +373,8 @@ export function move(
 
 export function removeSeat(g, i, user) {
   const remap = (seat) => (seat === i ? null : seat > i ? seat - 1 : seat);
+  const next = successor(g, i);
+  if (g.order) g.order = g.order.filter(seat => seat !== i).map(remap);
   const tenantLeft = g.turn === i;
   const ownerLeft =
     ["rent", "request", "due"].includes(g.phase) &&
@@ -394,16 +407,11 @@ export function removeSeat(g, i, user) {
       g.turn = remap(g.turn);
       g.phase = "roll";
     } else if (tenantLeft || ownerLeft) {
-      let next =
-        (g.turn + (tenantLeft ? 0 : 1) - (i < g.turn ? 1 : 0)) %
-        g.players.length;
-      for (let j = 0; j < g.players.length && g.players[next].out; j++)
-        next = (next + 1) % g.players.length;
-      if (next <= g.turn - (i <= g.turn ? 1 : 0)) {
+      if (next.wrapped) {
         if (atRoundLimit(g)) g.over = true;
         else g.round++;
       }
-      g.turn = next;
+      g.turn = remap(next.seat);
       g.phase = "roll";
     } else g.turn = remap(g.turn);
     if (g.over || g.players.filter((p) => !p.out).length <= 1) {
@@ -411,4 +419,55 @@ export function removeSeat(g, i, user) {
       g.phase = "end";
     }
   }
+}
+
+// Each group owns a contiguous range of ranks. A tie-break can only
+// subdivide that range, even when the new roll is lower than another group's.
+export function luckyRound(groups, now, round = 1) {
+  return {
+    groups, round, phase: "roll", due: now + 8000,
+    dice: Array(groups.flat().length).fill(null),
+    history: groups.flat().map(() => []),
+  };
+}
+
+export function luckyRoll(draw, seat, size, now, random = randomInt) {
+  if (draw.phase !== "roll" || draw.dice[seat] ||
+      !draw.groups.some(group => group.length > 1 && group.includes(seat))) return false;
+  draw.dice[seat] = rollDice(size, random).dice;
+  if (draw.groups.every(group => group.length === 1 || group.every(i => draw.dice[i]))) {
+    draw.phase = "reveal";
+    draw.due = now + 1600;
+  }
+  return true;
+}
+
+export function advanceLucky(draw, size, now, random = randomInt) {
+  if (now < draw.due) return draw;
+  if (draw.phase === "roll") {
+    for (const i of draw.groups.flat()) luckyRoll(draw, i, size, now, random);
+    return draw;
+  }
+  if (draw.phase === "result") return null;
+  const groups = draw.groups.flatMap(group => {
+    if (group.length === 1) return [group];
+    const scores = new Map();
+    for (const i of group) {
+      const score = diceTotal(draw.dice[i]);
+      if (!scores.has(score)) scores.set(score, []);
+      scores.get(score).push(i);
+    }
+    return [...scores.keys()].sort((a, b) => b - a).map(score => scores.get(score));
+  });
+  if (groups.every(group => group.length === 1))
+    return { ...draw, groups, phase: "result", due: now + 3500 };
+  const next = luckyRound(groups, now, draw.round + 1);
+  for (const group of groups) {
+    for (const seat of group) {
+      next.history[seat] = draw.history[seat];
+      if (group.length === 1) next.dice[seat] = draw.dice[seat];
+      else next.history[seat] = [...draw.history[seat], diceTotal(draw.dice[seat])];
+    }
+  }
+  return next;
 }

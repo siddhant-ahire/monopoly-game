@@ -16,6 +16,10 @@ Choose a board from 4×4 through 12×12 and 2–10 total seats including the hos
 
 For LAN testing, stop the development server first. Run `HOST=192.168.0.102 npm run lan` with the current Wi-Fi IP in place of the example address. The same process serves both `http://localhost:5173` and `http://192.168.0.102:4173`. Running independent development and production servers creates separate room registries. Plain HTTP on a LAN is for trusted test networks only. Use test passwords. Mobile camera and microphone require HTTPS.
 
+## Lucky Dice
+
+New online rooms default to Lucky Dice. Once all seats connect, everyone can roll for their place in the turn order. The server rolls for anyone still waiting after eight seconds. Higher totals go first. Each tied group rerolls independently until its ranks are settled. These rolls never move pieces or award bonuses. Ranks stay fixed across rounds and reconnects. Late arrivals play last. Choose **Join order** for the original host-first rules.
+
 ## Auto Pilot in online rooms
 
 Once all seats have connected, other players can continue while someone is offline. If an absent player needs to act, the server waits 15 seconds, then runs their turn with normal dice, bonus rolls, cards and rent. Rejoining restores control at the next unresolved decision. If all remaining players are offline the match pauses.

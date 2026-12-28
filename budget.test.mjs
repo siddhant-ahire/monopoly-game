@@ -73,8 +73,24 @@ try {
       /₹5,000/,
     );
   }
+  await a.waitForSelector("#lucky-roll");
+  assert(await a.isDisabled("#roll"));
+  await a.click("#lucky-roll");
+  await b.waitForSelector('#lucky [data-seat="0"] strong');
+  await b.click("#lucky-roll");
+  await a.waitForSelector('#lucky[data-phase=result]', { timeout: 65000 });
+  await a.locator("#lucky").screenshot({path: process.env.SHOTS + "/lucky-mobile.png"});
+  const order = await a.locator("#lucky li").evaluateAll(nodes => nodes.map(n => Number(n.dataset.seat)));
+  const first = [a,b][order[0]], last = [a,b][order[1]];
+  await first.waitForSelector("#roll:enabled");
+  assert(await last.isDisabled("#roll"));
+  for (const p of [a,b]) {
+    assert.equal(await p.locator(".player").nth(order[0]).getAttribute("data-rank"), "#1");
+    assert.equal(await p.locator(".player").nth(order[1]).getAttribute("data-rank"), "#2");
+  }
   await b.reload();
-  await b.waitForSelector(".player");
+  await b.waitForSelector(".player[data-rank]");
+  assert.equal(await b.locator(".player").nth(order[0]).getAttribute("data-rank"), "#1");
   assert.match(await b.locator(".player strong").nth(1).innerText(), /₹5,000/);
   console.log(
     "Custom cash, offline bots, reload, validation and both online clients passed",

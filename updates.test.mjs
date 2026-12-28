@@ -234,6 +234,7 @@ try {
   await shot(a, "quick");
   await a.selectOption("#capacity", "10");
   await a.selectOption("#board-size", "12");
+  await a.selectOption("#turn-order", "join");
   await a.click("#create");
   await a.waitForSelector("#resize");
   assert.equal(await a.inputValue("#resize"), "10");

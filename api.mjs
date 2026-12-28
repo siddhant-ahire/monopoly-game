@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { syncPilot, tickPilot, playMove, canRemove, ballotState, votePilot } from "./pilot.mjs";
-import { fresh, removeSeat } from "./match.mjs";
+import { fresh, removeSeat, luckyRound, luckyRoll, advanceLucky } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
@@ -150,9 +150,28 @@ function changeMusic(room, user, b) {
 function broadcast(r, connectingSeat) {
   if (!rooms.has(r.code)) return;
   const now = Date.now();
+  if (r.lucky && !r.game.order && r.users.length === r.capacity &&
+      r.streams.every(Boolean) && !r.opening) {
+    r.opening = luckyRound([r.users.map((_, i) => i)], now);
+  }
+  if (r.opening && now >= r.opening.due) {
+    const previous = r.opening;
+    r.opening = advanceLucky(previous, r.game.size, now);
+    if (!r.opening) {
+      const order = previous.groups.flat();
+      r.game.order = order;
+      r.game.turn = order[0];
+      r.game.rev++;
+      const names = order.map(i => r.users[i]).join(" → ");
+      r.game.logs.unshift(["खेळाचा क्रम · " + names, "Lucky Dice · " + names, -1]);
+    }
+  }
   syncPilot(r, now);
   clearTimeout(r.timer);
-  if (r.pilot) {
+  if (r.opening) {
+    r.timer = setTimeout(() => broadcast(r), Math.max(1, r.opening.due - now));
+    r.timer.unref();
+  } else if (r.pilot) {
     r.timer = setTimeout(
       () => {
         if (!rooms.has(r.code)) return;
@@ -176,6 +195,7 @@ function broadcast(r, connectingSeat) {
       online: r.streams.map(Boolean),
       ballots,
       ready: !!r.ready,
+      opening: r.opening ? { ...r.opening, remaining: r.opening.due - now } : null,
       offlineRounds: r.absent.map((a) => a?.rounds ?? 0),
       pilot: r.pilot
         ? {
@@ -404,6 +424,7 @@ export async function api(req, res, next) {
         capacity,
         users: [user],
         streams: [null],
+        lucky: b.lucky === true,
         chat: [],
         absent: [],
         music: { videoId: null, playing: false, position: 0, rev: 0 },
@@ -445,6 +466,7 @@ export async function api(req, res, next) {
               : "All ten seats are taken."),
           409,
         );
+      r.game.order?.push(r.users.length);
       r.users.push(user);
       r.streams.push(null);
       r.game.players.push({
@@ -474,6 +496,7 @@ export async function api(req, res, next) {
       }
       const conn = room.streams.splice(target, 1)[0];
       room.users.splice(target, 1);
+      room.opening = null;
       // Keep remaining players and unfilled seats aligned after a departure.
       room.budgets.splice(target, 1);
       room.absent.splice(target, 1);
@@ -486,6 +509,14 @@ export async function api(req, res, next) {
     }
     if (room.streams[i]?.token !== token)
       return error("Reconnect to the room", 409);
+    if (path === "luckyRoll") {
+      const draw = room.opening;
+      const now = Date.now();
+      if (!draw || now >= draw.due || draw.round !== b.round || draw.due !== b.due ||
+          !luckyRoll(draw, i, room.game.size, now)) return error("Roll closed", 409);
+      broadcast(room);
+      return reply();
+    }
     if (path === "pilotVote") {
       if (!votePilot(room, i, b)) return error("Vote changed or unavailable", 409);
       broadcast(room);
@@ -513,6 +544,7 @@ export async function api(req, res, next) {
     if (path === "resize") {
       if (i !== 0) return error("Only the host can change seats", 403);
       if (room.game.over) return error("Match ended", 409);
+      if (room.opening) return error("Lucky Dice in progress", 409);
       if (capacity < room.users.length)
         return error("Occupied seats cannot be removed", 409);
       room.budgets.length = Math.min(room.budgets.length, capacity);

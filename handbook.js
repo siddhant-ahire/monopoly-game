@@ -74,6 +74,13 @@ export function portfolio(numbers, state, player) {
 
 const lessons = [
   [
+    Dices,
+    "लकी डाइस",
+    "Lucky Dice",
+    "ऑनलाइन खोली भरल्यावर क्रम ठरवण्यासाठी फासे टाका. ८ सेकंदांत न टाकल्यास फासे आपोआप पडतील. सर्वाधिक गुण मिळवणारा प्रथम खेळतो. बरोबरी झालेल्यांनीच पुन्हा फासे टाकावेत. इतरांचा क्रम बदलत नाही. या फेरीत गोटी पुढे जात नाही व बोनस मिळत नाही.",
+    "Online rooms default to Lucky Dice. Roll within 8 seconds or the server rolls for you. Highest total starts. Only tied players reroll for their places until every rank is fixed. No movement or bonuses apply. Players who join after the draw go last. Choose Join order to let the host start instead.",
+  ],
+  [
     Trophy,
     "खेळाचे ध्येय",
     "How to win",
