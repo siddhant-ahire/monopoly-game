@@ -433,12 +433,6 @@ export async function online({ render, motion, results, previewBoard, landing })
           : null;
       render(g, users, seat, bankAction, online);
       showLucky(latest);
-      if (g.order) {
-        const buttons = document.querySelectorAll("#players .player");
-        g.order.forEach((player, index) => {
-          buttons[player].dataset.rank = "#" + (index + 1);
-        });
-      }
       roll.hidden = false;
       roll.disabled = true;
       prompt.hidden = true;

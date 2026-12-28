@@ -128,6 +128,7 @@ try {
   ]) {
     await p.click("#tools button:last-child");
     await select(p, name);
+    await p.selectOption("#turn-order", "seat");
     await p.locator("dialog[open] footer button").first().click();
     await p.waitForSelector('#board[data-edition="' + id + '"]');
     await shot(p, name);

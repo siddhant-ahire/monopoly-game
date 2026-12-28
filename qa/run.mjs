@@ -120,6 +120,7 @@ try {
       TEST_LOAN: "1",
     });
     await run("Online · sale and purchase", "bank-online.test");
+    await run("Offline · Lucky Dice and tie-breaks", "lucky-offline.test");
     await run("Offline · turns and rent", "test");
     await run("Offline · selling", "bank.test");
     await run("Offline · borrowing", "mortgage.test");

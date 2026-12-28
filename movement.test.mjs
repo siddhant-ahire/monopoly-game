@@ -14,6 +14,9 @@ try {
   });
   await page.goto((process.env.TEST_URL || "http://localhost:5173") + "/?solo");
   await page.waitForSelector(".name-tag");
+  await page.getByLabel("सेटिंग्ज Settings").click();
+  await page.selectOption("#turn-order", "seat");
+  await page.locator("dialog footer button").first().click();
   const frames = await page.evaluate(async () => {
     // Track the red character's rendered pixels on the bottom promenade.
     const canvas = document.querySelector("#board canvas");

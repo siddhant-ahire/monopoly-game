@@ -63,6 +63,69 @@ export function rollDice(size, random) {
   const dice = Array.from({ length: diceCount(size) }, () => random(6) + 1);
   return { dice, steps: diceTotal(dice), bonus: dice.every((v) => v === 6) };
 }
+// Each group owns a contiguous range of ranks. A tie-break can only
+// subdivide that range, even when the new roll is lower than another group's.
+export function luckyRound(groups, now, round = 1) {
+  return {
+    groups, round, phase: "roll", due: now + 8000,
+    dice: Array(groups.flat().length).fill(null),
+    history: groups.flat().map(() => []),
+  };
+}
+
+export function luckyRoll(draw, seat, size, now, random) {
+  if (draw.phase !== "roll" || draw.dice[seat] ||
+      !draw.groups.some(group => group.length > 1 && group.includes(seat))) return false;
+  draw.dice[seat] = rollDice(size, random).dice;
+  if (draw.groups.every(group => group.length === 1 || group.every(i => draw.dice[i]))) {
+    draw.phase = "reveal";
+    draw.due = now + 1600;
+  }
+  return true;
+}
+
+export function advanceLucky(draw, size, now, random) {
+  if (now < draw.due) return draw;
+  if (draw.phase === "roll") {
+    for (const i of draw.groups.flat()) luckyRoll(draw, i, size, now, random);
+    return draw;
+  }
+  if (draw.phase === "result") return null;
+  const groups = draw.groups.flatMap(group => {
+    if (group.length === 1) return [group];
+    const scores = new Map();
+    for (const i of group) {
+      const score = diceTotal(draw.dice[i]);
+      if (!scores.has(score)) scores.set(score, []);
+      scores.get(score).push(i);
+    }
+    return [...scores.keys()].sort((a, b) => b - a).map(score => scores.get(score));
+  });
+  if (groups.every(group => group.length === 1))
+    return { ...draw, groups, phase: "result", due: now + 3500 };
+  const next = luckyRound(groups, now, draw.round + 1);
+  for (const group of groups) {
+    for (const seat of group) {
+      next.history[seat] = draw.history[seat];
+      if (group.length === 1) next.dice[seat] = draw.dice[seat];
+      else next.history[seat] = [...draw.history[seat], diceTotal(draw.dice[seat])];
+    }
+  }
+  return next;
+}
+
+// Seat indices still identify the host, assets, budgets and connections.
+export function successor(g, leaving = -1) {
+  const order = g.order ?? g.players.map((_, i) => i);
+  const start = order.indexOf(g.turn);
+  for (let offset = 1; offset <= order.length; offset++) {
+    const seat = order[(start + offset) % order.length];
+    if (seat !== leaving && !g.players[seat].out)
+      return { seat, wrapped: start + offset >= order.length };
+  }
+  return { seat: order.find(i => i !== leaving), wrapped: true };
+}
+
 export function bonusLog(size, mr, en) {
   return diceCount(size) === 1
     ? [mr + " · ६! पुन्हा फासा टाका", en + " rolled a six · Roll again"]

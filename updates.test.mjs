@@ -33,6 +33,7 @@ try {
     await p.getByLabel("सेटिंग्ज Settings").click();
     await p.selectOption("#total", "10");
     await p.selectOption("#human", "10");
+    await p.selectOption("#turn-order", "seat");
     await p.selectOption("#board-size", String(size));
     await p.locator("dialog footer button").first().click();
     await p.waitForSelector('#board[data-size="' + size + '"]');

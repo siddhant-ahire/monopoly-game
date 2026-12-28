@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fresh, luckyRound, luckyRoll, advanceLucky, move, removeSeat } from "../match.mjs";
+import { fresh, move, removeSeat } from "../match.mjs";
+import { luckyRound, luckyRoll, advanceLucky } from "../data.js";
 import { syncPilot } from "../pilot.mjs";
 
 function wave(draw, scores, size = 9) {

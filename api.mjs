@@ -1,17 +1,18 @@
 import { catalogue, editionFor, resolveBoard } from "./world-server.mjs";
 import {
+  luckyRound, luckyRoll, advanceLucky,
   sizes,
   seats,
   quickRounds,
   defaultBudget,
   validBudget,
 } from "./data.js";
-import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import { randomInt, randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { syncPilot, tickPilot, playMove, canRemove, ballotState, votePilot } from "./pilot.mjs";
-import { fresh, removeSeat, luckyRound, luckyRoll, advanceLucky } from "./match.mjs";
+import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
@@ -156,7 +157,7 @@ function broadcast(r, connectingSeat) {
   }
   if (r.opening && now >= r.opening.due) {
     const previous = r.opening;
-    r.opening = advanceLucky(previous, r.game.size, now);
+    r.opening = advanceLucky(previous, r.game.size, now, randomInt);
     if (!r.opening) {
       const order = previous.groups.flat();
       r.game.order = order;
@@ -513,7 +514,7 @@ export async function api(req, res, next) {
       const draw = room.opening;
       const now = Date.now();
       if (!draw || now >= draw.due || draw.round !== b.round || draw.due !== b.due ||
-          !luckyRoll(draw, i, room.game.size, now)) return error("Roll closed", 409);
+          !luckyRoll(draw, i, room.game.size, now, randomInt)) return error("Roll closed", 409);
       broadcast(room);
       return reply();
     }

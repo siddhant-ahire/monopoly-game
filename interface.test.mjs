@@ -17,6 +17,7 @@ try {
   await page.waitForSelector(".player");
   await page.getByLabel("सेटिंग्ज Settings").click();
   await page.selectOption("#human", "4");
+  await page.selectOption("#turn-order", "seat");
   for (const [index, name] of ["सिद्धांत", "Asha", "Ravi", "Meera"].entries())
     await page.locator("#nicknames input").nth(index).fill(name);
   await page.locator("footer button").first().click();

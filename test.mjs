@@ -24,6 +24,7 @@ await page.selectOption("#game-mode", "quick");
 await page.selectOption("#round-limit", "20");
 await page.selectOption("#total", "2");
 await page.selectOption("#human", "2");
+await page.selectOption("#turn-order", "seat");
 await page.locator("footer button").first().click();
 await page.evaluate(() => (Math.random = () => 0));
 await page.locator("#roll").click();

@@ -1,3 +1,4 @@
+import { luckyPanel, offlineDraw } from "./lucky";
 import { eventCard, destinationPicker } from "./event-card";
 import { worldMap } from "./special-boards.js";
 import { word, symbol } from "./languages.js";
@@ -23,7 +24,7 @@ import {
   defaultBudget,
   diceCount,
   diceTotal,
-  rollDice,
+  rollDice, luckyRound, successor,
   bonusLog,
   atRoundLimit,
   seats,
@@ -214,6 +215,8 @@ function settings() {
       "</select></label><label>" +
       bi("मानवी खेळाडू", "Local human players") +
       '<select id="human"></select></label><div id="nicknames"></div>' +
+      '<label>' + bi("खेळाचा क्रम", "Turn order") +
+      '<select id="turn-order" aria-label="Turn order"><option value="lucky">Lucky Dice</option><option value="seat">Seat order</option></select></label>' +
       budgetPicker() +
       para(
         "नवीन खेळ सुरू केल्यास सध्याची प्रगती मिटेल.",
@@ -233,6 +236,7 @@ function settings() {
             readLimit(dialog),
             readBudgets(dialog).budgets,
             dialog.querySelector(".world-picker").edition,
+            $("#turn-order").value,
           ),
       ],
     ],
@@ -316,6 +320,7 @@ function start(
   roundLimit = null,
   budgets = [],
   edition,
+  orderMode = "prompt",
 ) {
   viewBoard({ size, edition });
   notices.reset();
@@ -333,12 +338,30 @@ function start(
     owners: Array(tiles.length).fill(null),
     levels: Array(tiles.length).fill(0),
     logs: [],
+    ...(orderMode === "prompt" && { pendingLucky: true }),
     turn: 0,
     round: 1,
     humans,
   };
   log("खेळ सुरू झाला!", "Game started!", -1);
-  save();
+  if (orderMode === "lucky") beginLucky();
+  else save();
+}
+let showLucky, rollLucky;
+function beginLucky() {
+  busy = true;
+  delete s.pendingLucky;
+  s.opening ??= luckyRound([s.players.map((_, i) => i)], Date.now());
+  render();
+  const users = s.players.map((_, i) => names[i][1]);
+  showLucky ??= luckyPanel(() => rollLucky());
+  rollLucky = offlineDraw(s, users, showLucky, save, () => {
+    busy = false;
+    const order = s.order.map(i => users[i]).join(" → ");
+    log("खेळाचा क्रम · " + order, "Lucky Dice · " + order, -1);
+    save();
+    if (s.turn >= s.humans) play();
+  });
 }
 function wallet(cash) {
   if (cash <= 0) return "";
@@ -451,7 +474,7 @@ function render(
   names.forEach((pair,i) => {
     pair[0] = word(lang,"Player")+" "+(i+1).toLocaleString(lang === "mr" ? "mr-IN" : "en");
   });
-  if (solo && s.turn >= s.humans) bankAction = null;
+  if (solo && (s.pendingLucky || s.turn >= s.humans)) bankAction = null;
 
   if (solo)
     s.players.forEach(
@@ -568,6 +591,12 @@ function render(
       const choice = await loanDialog(s);
       if (choice) bankAction(choice.action, choice.assets);
     };
+  if (s.order) {
+    const buttons = document.querySelectorAll("#players .player");
+    s.order.forEach((player, index) => {
+      buttons[player].dataset.rank = "#" + (index + 1);
+    });
+  }
   document.querySelectorAll(".player").forEach(
     (b, i) =>
       (b.onclick = () => {
@@ -594,6 +623,7 @@ function render(
             : diceCount(s.size) === 1
               ? bi("फासा टाका", "Roll die")
               : bi("फासे टाका", "Roll Dice"));
+  if (s.pendingLucky) roll.innerHTML = icon(Dices) + bi("लकी डाइस", "Lucky Dice");
   $("#history").innerHTML =
     "<h3>" +
     icon(History) +
@@ -1062,17 +1092,14 @@ async function finishTurn(offerAtZero = false) {
   await delay(500);
   if (s.players.filter((p) => !p.out).length === 1) s.over = true;
   else if (s.bonus && !p.out) log(...bonusLog(s.size, m, e));
-  else
-    do {
-      s.turn = (s.turn + 1) % s.players.length;
-      if (!s.turn) {
-        if (atRoundLimit(s)) {
-          s.over = true;
-          break;
-        }
-        s.round++;
-      }
-    } while (s.players[s.turn].out);
+  else {
+    const next = successor(s);
+    if (next.wrapped && atRoundLimit(s)) s.over = true;
+    else {
+      s.turn = next.seat;
+      if (next.wrapped) s.round++;
+    }
+  }
   if (p.out) delete s.bonus;
   save();
 }
@@ -1082,7 +1109,7 @@ function humanLeft() {
 function resumeClassic() {
   s.roundLimit = null;
   s.over = false;
-  s.turn = s.players.findIndex((p) => !p.out);
+  s.turn = s.order?.find(i => !s.players[i].out) ?? s.players.findIndex(p => !p.out);
   s.round++;
   s.bonus = false;
   log("क्लासिक खेळ पुढे सुरू", "Continued in Classic mode", -1);
@@ -1131,6 +1158,7 @@ function results() {
 async function play(skipRoll = false) {
   if (busy) return;
   if (s.over) return results();
+  if (s.pendingLucky) return beginLucky();
   const skipped = skipRoll && spendSkipRoll(s, ...names[s.turn]);
   if (skipRoll && !skipped) return;
   busy = true;
@@ -1163,7 +1191,8 @@ if (solo) {
     if (s.roundLimit === undefined)
       s.roundLimit = s.over && s.round === 20 ? 20 : null;
     render();
-    if (
+    if (s.opening) beginLucky();
+    else if (
       !s.over &&
       (s.rescue || s.pendingPurchase || s.pendingDestination || (s.turn >= s.humans && humanLeft()))
     )

@@ -31,6 +31,7 @@ try {
   await a.fill('[aria-label="Player 4 budget"]', "1000");
   await a.selectOption("#total", "5");
   await a.selectOption("#human", "3");
+  await a.selectOption("#turn-order", "seat");
   await a.locator("#nicknames input").first().fill("सिद्धांत");
   await a
     .locator(".budget")

@@ -1,4 +1,4 @@
-import { bilingual as bi, people, diceTotal } from "./data.js";
+import { bilingual as bi, people, diceTotal, luckyRoll, advanceLucky } from "./data.js";
 import { createElement, Dices, Trophy } from "lucide";
 import "./lucky.css";
 
@@ -17,7 +17,7 @@ export function luckyPanel(post) {
   document.body.append(panel);
   let timer, previous = "";
 
-  return ({ opening, users, seat, code }) => {
+  return ({ opening, users, seat, code, local = false }) => {
     if (!opening) {
       clearInterval(timer);
       panel.close();
@@ -36,7 +36,7 @@ export function luckyPanel(post) {
     const hint = final ? bi(users[groups[0][0]] + " प्रथम खेळतील", users[groups[0][0]] + " goes first")
       : round > 1 ? bi("फक्त बरोबरी झालेले खेळाडू पुन्हा फासे टाकतील", "Only tied players roll again. Other ranks are locked.")
       : bi("सर्वाधिक गुण मिळवणारा प्रथम खेळेल", "Highest roll goes first. This roll won’t move you.");
-    const canRoll = phase === "roll" && !dice[seat];
+    const canRoll = phase === "roll" && seat >= 0 && !dice[seat];
     let rank = 1;
     const rows = groups.map(group => {
       const locked = group.length === 1;
@@ -64,7 +64,7 @@ export function luckyPanel(post) {
     panel.innerHTML = '<div class="lucky-emblem">' + createElement(final ? Trophy : Dices).outerHTML +
       '</div><h2 id="lucky-title">' + title + '</h2><p>' + hint + '</p><ol>' + rows +
       '</ol><div class="lucky-action">' +
-      (canRoll ? '<button id="lucky-roll">' + bi("फासे टाका", "Roll for order") + '</button>' : "") +
+      (canRoll ? '<button id="lucky-roll">' + (local ? bi(users[seat] + " · फासे टाका", users[seat] + " · Roll for order") : bi("फासे टाका", "Roll for order")) + '</button>' : "") +
       '<div role="status"></div></div>';
     if (!panel.open) panel.showModal();
     const status = panel.querySelector('[role="status"]');
@@ -88,4 +88,44 @@ export function luckyPanel(post) {
       }
     };
   };
+}
+
+// Local players share one button. Only the current human has a deadline.
+// Keep the draw in the save so that reloading never rerolls a settled score.
+export function offlineDraw(game, users, show, save, finish) {
+  const random = max => Math.floor(Math.random() * max);
+  let timer;
+  function refresh(clicked = false) {
+    clearTimeout(timer);
+    const now = Date.now();
+    let draw = game.opening;
+    if (draw.phase !== "roll" && now >= draw.due) {
+      const next = advanceLucky(draw, game.size, now, random);
+      if (!next) {
+        game.order = draw.groups.flat();
+        game.turn = game.order[0];
+        delete game.opening;
+        show({});
+        finish();
+        return;
+      }
+      game.opening = draw = next;
+    }
+    const waiting = () => draw.dice.findIndex((d, i) => !d && i < game.humans);
+    if (draw.phase === "roll") {
+      for (let i = game.humans; i < users.length; i++)
+        if (!draw.dice[i]) luckyRoll(draw, i, game.size, now, random);
+      const seat = waiting();
+      if (seat >= 0 && (clicked || now >= draw.due)) {
+        luckyRoll(draw, seat, game.size, now, random);
+        if (draw.phase === "roll") draw.due = now + 8000;
+      }
+    }
+    save();
+    const remaining = Math.max(0, draw.due - now);
+    show({ opening: { ...draw, remaining }, users, seat: waiting(), local: true });
+    timer = setTimeout(refresh, remaining);
+  }
+  refresh();
+  return () => refresh(true);
 }
