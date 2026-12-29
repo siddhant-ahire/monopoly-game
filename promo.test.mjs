@@ -22,19 +22,21 @@ try {
     await p.click(".promo-preview");
     await p.waitForFunction(() => document.querySelector(".promo-viewer video")?.currentTime > 0.2);
     assert.equal(new URL(videos[0]).hostname, "res.cloudinary.com");
-    assert(videos[0].endsWith(width === 1360 ? "/World-Tycoon-English.mp4" : "/World-Tycoon-Mobile.mp4"));
-    assert.match(await p.innerText(".promo-preview"), /English · 4:50/);
+    assert(videos[0].endsWith("/v1798545609/World-Tycoon-30s.mp4"));
+    assert.match(await p.innerText(".promo-preview"), /English · 0:30/);
     await p.waitForSelector('.promo-viewer track[srclang="en"]', {state: "attached"});
     await p.evaluate(() => { document.querySelector(".promo-viewer video").textTracks[0].mode = "hidden"; });
-    await p.waitForFunction(() => document.querySelector(".promo-viewer video").textTracks[0].cues?.length === 54);
+    await p.waitForFunction(() => document.querySelector(".promo-viewer video").textTracks[0].cues?.length === 8);
     const vid = p.locator(".promo-viewer video");
+    assert.equal(await vid.evaluate(v => Math.round(v.duration)), 30);
+    assert((await vid.getAttribute("poster")).endsWith("/v1798545604/World-Tycoon-Cover.jpg"));
     const box = await vid.boundingBox();
     assert(box.width <= width && box.height <= height);
     assert.equal(await vid.evaluate((v) => v.muted), false);
-    await vid.evaluate((v) => { v.currentTime = 60; });
+    await vid.evaluate((v) => { v.currentTime = 15; });
     await p.waitForFunction(() => {
       const v = document.querySelector(".promo-viewer video");
-      return !v.seeking && v.currentTime > 60.05;
+      return !v.seeking && v.currentTime > 15.05;
     });
     await p.screenshot({ path: process.env.SHOTS + "/promo-" + width + ".png" });
     if (width === 1360) await p.keyboard.press("Escape");
@@ -44,11 +46,11 @@ try {
     await p.click(".switch");
     assert(await p.isVisible(".promo-preview"));
     if (width === 390) {
-      await p.route("**/World-Tycoon-Mobile.mp4", (route) => route.abort());
+      await p.route("**/World-Tycoon-30s.mp4", (route) => route.abort());
       await p.click(".promo-preview");
       const backup = p.locator(".promo-viewer a");
       await backup.waitFor();
-      assert.match(await backup.getAttribute("href"), /cloudinary\.com\/.*World-Tycoon-English\.mp4$/);
+      assert.match(await backup.getAttribute("href"), /cloudinary\.com\/.*World-Tycoon-30s\.mp4$/);
       await p.click(".promo-viewer button");
       await p.fill('[name=name]', "TrailerDemo");
       await p.fill('[name=password]', "demo-pass-1234");

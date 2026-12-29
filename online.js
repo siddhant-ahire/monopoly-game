@@ -24,21 +24,19 @@ import { createElement, Play, X, Users, KeyRound, LogOut } from "lucide";
 import "./online.css";
 const icon = (i) => createElement(i).outerHTML;
 const $ = (s) => document.querySelector(s);
-const promoCover = "https://res.cloudinary.com/u3gtkld9/image/upload/v1798390733/World-Tycoon-Cover.jpg";
-const promoMobile = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798390737/World-Tycoon-Mobile.mp4";
-const promoFullHD = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798390751/World-Tycoon-English.mp4";
-const promoSubtitles = "https://res.cloudinary.com/u3gtkld9/raw/upload/v1798390732/World-Tycoon-English.srt";
+const promoCover = "https://res.cloudinary.com/u3gtkld9/image/upload/v1798545604/World-Tycoon-Cover.jpg";
+const promoVideo = "https://res.cloudinary.com/u3gtkld9/video/upload/v1798545609/World-Tycoon-30s.mp4";
+const promoSubtitles = "https://res.cloudinary.com/u3gtkld9/raw/upload/v1798545603/World-Tycoon-30s.srt";
 
 function showPromo() {
   const viewer = document.createElement("dialog");
-  const mobile = matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 600px)").matches;
   viewer.className = "promo-viewer";
   viewer.setAttribute("aria-label", "World Tycoon trailer in English");
   viewer.innerHTML = `<button aria-label="Close">${icon(X)}</button>
-    <video playsinline controls preload="none" poster="${promoCover}" src="${mobile ? promoMobile : promoFullHD}"></video>
-    <a hidden href="${mobile ? promoFullHD : promoMobile}" target="_blank" rel="noopener">Open ${mobile ? "Full HD" : "mobile"} video</a>`;
+    <video playsinline controls preload="none" poster="${promoCover}" src="${promoVideo}"></video>
+    <a hidden href="${promoVideo}" target="_blank" rel="noopener">Open trailer in a new tab</a>`;
   const video = viewer.querySelector("video");
-  // Native tracks require WebVTT. The video already includes visible captions.
+  // Native tracks require WebVTT.
   const captions = new AbortController();
   let trackUrl;
   fetch(promoSubtitles, { signal: captions.signal })
@@ -105,7 +103,7 @@ export async function online({ characterButton, render, motion, results, preview
   const auth = (register) => {
     lobby.innerHTML = `<button type="button" class="promo-preview" aria-haspopup="dialog">
     <img src="${promoCover}" alt="">
-    <i>${icon(Play)}</i><span>Watch trailer<small>English · 4:50</small></span>
+    <i>${icon(Play)}</i><span>Watch trailer<small>English · 0:30</small></span>
   </button><h2>${bi("मित्रासोबत खेळा", "Play with a friend")}</h2>
   <p>${bi("२ ते १० खेळाडू, एक खासगी खोली", "Private room for 2–10 players")}</p>
   <form><label>${bi("वापरकर्ता नाव", "Username")}<input name="name" required minlength="2" maxlength="16" autocomplete="username" placeholder="Siddhant"></label>
