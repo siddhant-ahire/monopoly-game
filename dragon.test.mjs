@@ -73,5 +73,26 @@ try {
   await p.click("#dragon");
   await p.getByText("Sell dragon",{exact:true}).click();
   assert.equal((await state()).players[0].cash,16000);
+  const edge=fresh(4);
+  edge.players[1].dragon=edge.dragonPrice;
+  edge.players[1].pos=26;
+  edge.turn=2;
+  await p.evaluate(g=>localStorage["mum-v1"]=JSON.stringify(g),edge);
+  await p.reload();
+  await p.waitForSelector('#dragon[data-owner="1"]');
+  await p.waitForTimeout(800);
+  for(const width of [390,1320]) {
+    await p.setViewportSize({width,height:850});
+    await p.waitForTimeout(250);
+    await shot("edge-"+width);
+    assert(await p.locator('.name-tag[data-number="2"]').evaluate(t=>{
+      const board=document.querySelector("#board").getBoundingClientRect();
+      const rect=t.getBoundingClientRect();
+      const x=board.left+board.width*(5.73+6.35)/12.7;
+      const y=board.top+board.height*(6.75-2*1.295*.848)/13.6;
+      const half=board.width*.02;
+      return rect.right<x-half || rect.left>x+half || rect.bottom<y-board.height*.036 || rect.top>y;
+    }), "The label must not intersect the blue player's head");
+  }
   console.log("Cage, purchase, reaction, reload, movement, sale and funding passed");
 } finally {await browser.close();}

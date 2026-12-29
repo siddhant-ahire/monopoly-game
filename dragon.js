@@ -1,5 +1,61 @@
 import * as T from "three";
 
+const interval = 15_000;
+const duration = 1_650;
+export function breathStrength(elapsed) {
+  if (elapsed < interval) return 0;
+  const ms = elapsed % interval;
+  if (ms >= duration) return 0;
+  return T.MathUtils.smoothstep(ms,0,270)*(1-T.MathUtils.smoothstep(ms,1050,duration));
+}
+
+// Reuse the same flame layers and embers for every burst.
+function makeBreath(pet,head,{group,mesh}) {
+  const jet=group(pet);
+  jet.visible=false;
+  const origin=new T.Vector3();
+  const flame = new T.Shape();
+  flame.moveTo(0,0);
+  flame.bezierCurveTo(.43,.09,.91,.43,1.58,.32);
+  flame.lineTo(1.36,.19);
+  flame.quadraticCurveTo(1.93,.26,2.42,.06);
+  flame.quadraticCurveTo(1.91,-.015,1.68,-.18);
+  flame.lineTo(1.89,-.25);
+  flame.bezierCurveTo(1.08,-.39,.56,-.05,0,0);
+  const geometry=new T.ShapeGeometry(flame);
+  const layers=[0xff4815,0xff9a08,0xffef72,0xfffadb].map((color,i)=>{
+    const mat=new T.MeshBasicMaterial({color,side:T.DoubleSide});
+    return mesh(jet,geometry,mat,0,0,.014*i);
+  });
+  const sparkGeo=new T.OctahedronGeometry(.055);
+  const sparks=Array.from({length:15},(_,i)=>mesh(jet,sparkGeo,layers[i%3].material,0,0,.06));
+  let direction=1;
+  return (elapsed,reduced)=>{
+    const power=reduced ? 0 : breathStrength(elapsed);
+    if (!jet.visible) direction=pet.position.x>0 ? -1 : 1;
+    jet.visible=power>0;
+    head.rotation.y=direction*.94*power;
+    if (!jet.visible) return;
+    // Follow the moving muzzle while aiming back toward the board.
+    origin.set(0,-.19,.312).applyQuaternion(head.quaternion).add(head.position);
+    jet.position.copy(origin);
+    jet.rotation.z=direction*(pet.position.y>4 ? -.13 : .19);
+    jet.scale.set(direction*power,Math.sqrt(power),1);
+    const t=elapsed/1000;
+    layers.forEach((layer,i)=>{
+      layer.scale.set((1-.18*i)*(1+.06*Math.sin(24*t+i)),(1-.26*i)*(1+.12*Math.cos(30*t+i)),1);
+      layer.rotation.z=.032*Math.sin(t*17+i*.6);
+    });
+    sparks.forEach((spark,i)=>{
+      const u=(t*1.84+i*.618)%1;
+      spark.position.x=.65+2.27*u;
+      spark.position.y=(i%2?1:-1)*(.14+u*(.25+.085*(i%4)))+.095*Math.sin(11*t+i);
+      const r=Math.sin(Math.PI*u)*power;
+      spark.scale.set(1.9*r,r,r);
+    });
+  };
+}
+
 // Screen-facing 3D companion. One mesh group travels between the cage and its rider.
 export function makeDragon(stage,{group,ball,box,cyl,mesh}) {
   const jade="#06b891", mint="#67f5b8", scale="#076877", gold="#ffb831", navy="#112c52";
@@ -13,6 +69,7 @@ export function makeDragon(stage,{group,ball,box,cyl,mesh}) {
   egg(pet,jade,0,-.1,0,.26,.27,.22);
   egg(pet,"#ffda77",0,-.12,.1,.197,.217,.15);
   const head=group(pet,0,.135,.12);
+  const breathe=makeBreath(pet,head,{group,mesh});
   box(head,jade,.625,.466,.465,0,0,0,.2);
   box(head,mint,.411,.177,.23,0,-.115,.195,.088);
   for(const s of [-1,1]) {
@@ -59,7 +116,7 @@ export function makeDragon(stage,{group,ball,box,cyl,mesh}) {
   cage.rotation.x=.15;
   for(const node of [pet,cage]) node.traverse(o=>{o.castShadow=o.receiveShadow=false;});
   const dst=new T.Vector3();
-  let rider, started, home=true;
+  let rider, started, clockStart, home=true;
   function perch() {
     const {position,scale}=rider.root;
     const size=Math.max(.44,scale.x*.69);
@@ -75,7 +132,8 @@ export function makeDragon(stage,{group,ball,box,cyl,mesh}) {
     pet.visible=cage.visible=!!players.length;
     cage.scale.setScalar(.76*boardScale);
     cage.position.set(-.66*boardScale,-3.22*boardScale,4);
-    if (!players.length) return;
+    if (!players.length) {clockStart=undefined;return;}
+    clockStart ??= performance.now();
     if (next!==rider) {
       rider=next;
       delete pet.userData.origin;
@@ -109,6 +167,7 @@ export function makeDragon(stage,{group,ball,box,cyl,mesh}) {
     pet.scale.setScalar(size);
     head.rotation.z=.08*Math.sin(.73*t);
     pet.rotation.y=.21*Math.sin(t*.64);
+    breathe(now-clockStart,reduced);
     wings.forEach((wing,i)=>{
       const side=i ? 1 : -1;
       wing.rotation.z=side*(home ? -.18 : Math.sin(t*3.7)*.44);

@@ -682,24 +682,20 @@ function positionLabels() {
       ((cam.top - root.position.y - (walkers[i].hatHeight || 0.49) * root.scale.y) /
         (cam.top - cam.bottom)) *
       size;
-    items.push({tag, x, y, w, h, top: Math.max(0, y-h-2)});
+    items.push({tag, walker:walkers[i], x, y, w, h, top: Math.max(0, y-h-2)});
   });
-  // Keep a gap in the name strip for the dragon instead of lifting every
-  // nearby name onto the properties. Only wrap a label if neither side fits.
+  // Reserve the projected faces and dragon before placing labels. At an edge
+  // a horizontal adjustment alone can push a name into the owner's face.
+  const blocked = [];
   if (perch) {
     const cx=(perch.x-cam.left)*size/12.7, cy=(cam.top-perch.y)*size/13.6;
-    const halfW=perch.size*size*.065, halfH=perch.size*size*.041;
-    const strip=items.filter(t=>t.top<cy+halfH && t.top+t.h>cy-halfH);
-    let left=cx-halfW-2, right=cx+halfW+2;
-    for (const t of strip.sort((a,b)=>Math.abs(a.x-cx)-Math.abs(b.x-cx))) {
-      if (Math.abs(t.x-cx)>halfW+t.w/2 && (t.x+t.w/2<left || t.x-t.w/2>right)) continue;
-      if (t.x<=cx && left>=t.w) {
-        t.x=left-t.w/2;
-        left-=t.w+2;
-      } else if (t.x>cx && right+t.w<=size) {
-        t.x=right+t.w/2;
-        right+=t.w+2;
-      } else t.top=cy>size/2 ? t.top-t.h-2 : t.top+t.h+2;
+    const halfW=perch.size*size*.073, halfH=(perch.size*.57+.055)*size/13.6;
+    blocked.push({left:cx-halfW,top:cy-halfH,w:2*halfW,h:2*halfH});
+    for (const item of items) {
+      const {root,hatHeight}=item.walker;
+      const width=.59*root.scale.x*size/12.7;
+      blocked.push({left:item.x-width/2,top:item.y,w:width,
+        h:(hatHeight+.02)*root.scale.x*size/13.6});
     }
   }
   // Neighbours and players sharing a square get separate, colour-matched tags.
@@ -727,20 +723,37 @@ function positionLabels() {
         ...neighbours.map((o) => o.left - item.w - 2),
       ),
     );
-    const { tag, left } = item;
-    const occupied = items.slice(0, i);
-    while (
-      occupied.some(
-        (o) =>
-          Math.abs(o.top - item.top) < item.h + 1 &&
-          o.left < left + item.w + 1 &&
-          left < o.left + o.w + 1,
-      )
-    ) {
-      item.top += item.y > size / 2 ? -item.h - 2 : item.h + 2;
+    placeTag(item,blocked,size);
+    blocked.push(item);
+    item.tag.style.transform = "translate(" + item.left + "px," + item.top + "px)";
+  }
+}
+
+function placeTag(item,blocked,size) {
+  const {w,h,x,y}=item;
+  const free = (left,top) => top>=0 && top+h<=size && left>=0 && left+w<=size &&
+    !blocked.some(b=>left<b.left+b.w+1 && left+w+1>b.left &&
+      top<b.top+b.h+1 && top+h+1>b.top);
+  if (free(item.left,item.top)) return;
+  const center=T.MathUtils.clamp(x-w/2,1,size-w-1);
+  let best=Infinity;
+  function tryAt(left,top) {
+    const cost=Math.abs(left-center)+Math.abs(top-(y-h-2))+(top>y ? h : 0);
+    if (cost<best && free(left,top)) {
+      item.left=left;
+      item.top=top;
+      best=cost;
     }
-    const top = item.top;
-    tag.style.transform = "translate(" + left + "px," + top + "px)";
+  }
+  // Search the edges of the occupied rectangles, preferring the nearest
+  // clear spot above the head, then beside it or below it.
+  const columns=[center,item.left], rows=[item.top];
+  for (const b of blocked) {
+    columns.push(b.left-w-2,b.left+b.w+2);
+    rows.push(b.top-h-2,b.top+b.h+2);
+  }
+  for(const top of rows) {
+    for(const left of columns) tryAt(left,top);
   }
 }
 new ResizeObserver(measureLabels).observe(board);

@@ -77,3 +77,15 @@ test("Emotes distinguish trade partners, spectators, rent and negative balance",
   assert.equal(reaction("chance",{from:10,to:-500}),"panic");
   assert.equal(reaction("rent"),null);
 });
+
+test("Dragon breath starts after fifteen seconds and repeats without drifting",async()=>{
+  const {breathStrength}=await import("../dragon.js");
+  assert.equal(breathStrength(14999),0);
+  for(const start of [15000,30000,45000]) {
+    assert(breathStrength(start+125)>0);
+    assert.equal(breathStrength(start+500),1);
+    assert(breathStrength(start+1250)<1);
+    assert.equal(breathStrength(start+1650),0);
+    assert.equal(breathStrength(start+14999),0);
+  }
+});
