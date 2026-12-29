@@ -94,5 +94,24 @@ try {
       return rect.right<x-half || rect.left>x+half || rect.bottom<y-board.height*.036 || rect.top>y;
     }), "The label must not intersect the blue player's head");
   }
+  await p.setViewportSize({width:390,height:844});
+  await load(9);
+  await p.evaluate(()=>{window.testNow=Date.now(); Date.now=()=>window.testNow;});
+  for (const [minutes,total] of [[3,"03:00"],[5,"08:00"]]) {
+    await p.click("#dragon");
+    await p.getByText("Buy dragon",{exact:true}).click();
+    await p.evaluate(m=>window.testNow+=m*60000,minutes);
+    await p.waitForFunction(t=>document.querySelector(".dragon-time")?.textContent===t,total);
+    await p.click('.player[data-seat="0"]');
+    assert.equal(await p.innerText(".dragon-asset time"),total);
+    await p.locator("dialog[open]").screenshot({path:process.env.SHOTS+"/dragon-time.png"});
+    await p.click("dialog[open] .close");
+    await p.click("#dragon");
+    await p.getByText("Sell dragon",{exact:true}).click();
+    await p.evaluate(()=>window.testNow+=120000);
+    assert.equal(await p.innerText(".dragon-time"),total);
+  }
+  await p.reload();
+  assert.equal(await p.innerText(".dragon-time"),"08:00");
   console.log("Cage, purchase, reaction, reload, movement, sale and funding passed");
 } finally {await browser.close();}

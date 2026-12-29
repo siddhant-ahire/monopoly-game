@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, move, removeSeat } from "../match.mjs";
-import { dragonOwner, netWorth } from "../data.js";
+import { dragonOwner, netWorth, dragonDeal, dragonTime, dragonDuration, syncDragonClock } from "../data.js";
 import { chooseAction } from "../pilot.mjs";
 import { reaction } from "../reactions.js";
 import { snapshot, transactions } from "../transactions.js";
@@ -88,4 +88,30 @@ test("Dragon breath starts after fifteen seconds and repeats without drifting",a
     assert.equal(breathStrength(start+1650),0);
     assert.equal(breathStrength(start+14999),0);
   }
+});
+
+test("Dragon time only adds owned intervals for each player",()=>{
+  const g=fresh(2,9,null,5000);
+  g.players.forEach(p=>p.cash=20000);
+  const [a,b]=g.players;
+  const deal=(action,min)=>dragonDeal(g,action,"A","A",min*60000);
+  assert(deal("buyDragon",0));
+  assert(!deal("buyDragon",5));
+  assert(deal("sellDragon",10));
+  g.turn=1;
+  assert(deal("buyDragon",11));
+  assert(deal("sellDragon",14));
+  assert.equal(dragonDuration(dragonTime(b,19*60000)),"03:00");
+  assert(deal("buyDragon",20));
+  const saved=JSON.parse(JSON.stringify(g));
+  assert.equal(dragonDuration(dragonTime(saved.players[1],25*60000)),"08:00");
+  assert(deal("sellDragon",25));
+  assert.equal(dragonDuration(dragonTime(a)),"10:00");
+  assert.equal(dragonDuration(dragonTime(b)),"08:00");
+  saved.over=true;
+  syncDragonClock(saved,25*60000);
+  assert.equal(dragonTime(saved.players[1],40*60000),480000);
+  saved.over=false;
+  syncDragonClock(saved,40*60000);
+  assert.equal(dragonDuration(dragonTime(saved.players[1],100*60000)),"01:08:00");
 });

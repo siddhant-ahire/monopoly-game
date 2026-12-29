@@ -146,8 +146,12 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await player.post("move",{code,rev:rev++,action:"accept"});
     }
     await a.post("move",{code,rev:rev++,action:"buyDragon"});
+    let since, elapsed;
     for(const stream of streams) {
-      const {game}=await stream("state",s=>s.game.rev===rev);
+      const {game,serverNow}=await stream("state",s=>s.game.rev===rev);
+      since ??= game.players[0].dragonSince;
+      assert(since > 0 && since <= serverNow);
+      assert.equal(game.players[0].dragonSince,since);
       assert.equal(game.players[0].dragon,15000);
       assert.equal(game.players[0].cash,0);
     }
@@ -156,6 +160,10 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
     for(const stream of streams) {
       const {game}=await stream("state",s=>s.game.rev===rev);
       assert.equal(game.players[0].dragon,undefined);
+      elapsed ??= game.players[0].dragonMs;
+      assert(elapsed >= 0);
+      assert.equal(game.players[0].dragonMs,elapsed);
+      assert.equal(game.players[0].dragonSince,undefined);
       assert.equal(game.players[0].cash,15000);
     }
     await a.post("leave",{code});

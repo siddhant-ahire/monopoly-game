@@ -602,7 +602,21 @@ body:not(.world-home) #brand .globe {
   max-width:11cqw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 #dragon:hover span, #dragon:focus-visible span {background:#2152a9;}
-.dragon-asset {display:flex;gap:8px;align-items:center;background:#fff4ce;border-radius:12px;padding:10px;margin-bottom:12px;}
+.dragon-asset {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  background:#eff6ff;
+  border-radius:12px;
+  padding:10px;
+  margin-top:12px;
+}
+.dragon-asset time {margin-left:auto;font-size:18px;font-weight:800;}
+.dragon-asset time, .dragon-stat {font-variant-numeric:tabular-nums;}
+.dragon-stat {display:inline-flex;align-items:center;gap:3px;border-radius:6px;padding:1px 4px;font-size:11px;}
+.dragon-stat.holding, .dragon-asset.holding {background:#fff4ce;color:#764403;}
+.player strong small:has(.dragon-stat) {flex-wrap:wrap;}
 #board[data-performance] #logo { opacity:0; }
 #board #logo { transition:opacity .17s; }
 @media(max-width:600px) {

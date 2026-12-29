@@ -432,7 +432,7 @@ export async function online({ characterButton, render, motion, results, preview
                 act(action, assets);
             }
           : null;
-      render(g, users, seat, bankAction, online);
+      render(g, users, seat, bankAction, online, latest.clockOffset);
       showLucky(latest);
       roll.hidden = false;
       roll.disabled = true;
@@ -704,6 +704,7 @@ export async function online({ characterButton, render, motion, results, preview
       if (data.type === "music") return music.receive(data.music);
       music.receive(data.music);
       if (data.type === "signal") return call.signal(data);
+      data.clockOffset = (data.serverNow ?? Date.now()) - Date.now();
       if (session.edition) data.game.edition = session.edition;
       paused = false;
       call.state(data);

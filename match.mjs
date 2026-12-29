@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   boardFor,
-  defaultBudget, dragonDeal, hasAssets,
+  defaultBudget, dragonDeal, hasAssets, syncDragonClock,
   rollDice,
   successor,
   bonusLog,
@@ -125,6 +125,7 @@ export function move(
       (atRoundLimit(g) && wrapped)
     ) {
       g.over = true;
+      syncDragonClock(g);
       g.phase = "end";
       return;
     }
@@ -413,6 +414,7 @@ export function removeSeat(g, i, user) {
     } else g.turn = remap(g.turn);
     if (g.over || g.players.filter((p) => !p.out).length <= 1) {
       g.over = true;
+      syncDragonClock(g);
       g.phase = "end";
     }
   }

@@ -190,6 +190,7 @@ function broadcast(r, connectingSeat) {
   r.streams.forEach((stream, i) =>
     send(stream?.res, {
       type: "state",
+      serverNow: now,
       chat: i === connectingSeat ? r.chat : undefined,
       game: r.game.edition ? { ...r.game, edition: undefined } : r.game,
       music: musicSnapshot(r, now),

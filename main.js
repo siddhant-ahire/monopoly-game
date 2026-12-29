@@ -80,7 +80,7 @@ import {
   transactLoan,
   loanLog,
   debt,
-  netWorth, dragonPrice, dragonDeal, dragonOwner, hasAssets,
+  netWorth, dragonPrice, dragonDeal, dragonOwner, hasAssets, dragonTime, dragonDuration, syncDragonClock,
   sellToBank,
   saleLog,
 } from "./data";
@@ -399,6 +399,30 @@ function wallet(cash) {
     "</div>"
   );
 }
+let clockOffset = 0, dragonTick;
+function dragonClock(player) {
+  return dragonDuration(dragonTime(player, Date.now() + clockOffset));
+}
+function updateDragonTimers() {
+  clearTimeout(dragonTick);
+  const i = dragonOwner(s);
+  const profile = dialog.open && dialog.querySelector(".dragon-asset");
+  if (profile) {
+    const seat = solo ? Number(profile.dataset.seat) :
+      s.players.findIndex((_,j)=>names[j][1]===profile.dataset.user);
+    const p = s.players[seat];
+    if (p) {
+      profile.querySelector("time").textContent = dragonClock(p);
+      profile.querySelector(".dragon-value").textContent = p.dragon ? money(p.dragon) : "";
+      profile.classList.toggle("holding", !!p.dragon);
+    } else profile.hidden = true;
+  }
+  if (i < 0 || s.over) return;
+  const p = s.players[i];
+  const time = document.querySelector(`#players [data-seat="${i}"] .dragon-time`);
+  if (time) time.textContent = dragonClock(p);
+  dragonTick = setTimeout(updateDragonTimers, 1000 - dragonTime(p,Date.now()+clockOffset)%1000);
+}
 function playerProfile(i) {
   const player = s.players[i];
   const perks = [
@@ -419,7 +443,10 @@ function playerProfile(i) {
       <div>${icon(Wallet)}${bi("रोख रक्कम", "Cash balance")}<strong>${money(player.cash)}</strong></div>
       <div>${icon(ChartNoAxesCombined)}${bi("एकूण संपत्ती", "Net worth")}<strong>${money(net(i))}</strong></div>
     </div>
-    ${player.dragon ? '<div class="dragon-asset">🐉 ' + bi("ड्रॅगन · "+money(player.dragon),"Dragon · "+money(player.dragon)) + '</div>' : ""}
+    <div class="dragon-asset" data-seat="${i}">
+      🐉 ${bi("ड्रॅगनसोबतचा वेळ","Dragon Time")}
+      <span class="dragon-value"></span><time></time>
+    </div>
     ${wallet(player.cash)}
     ${perks.length ? `<section class="profile-perks">
       <h3>${icon(Ticket)}${bi("कूपन आणि पास", "Vouchers & passes")}</h3>
@@ -588,10 +615,14 @@ function render(
           (s.players[i].out ? "बाद · Out" : money(s.players[i].cash)) +
           "<small>" +
           icon(Building2) +
-          owned(i).length + (s.players[i].dragon ? " 🐉" : "") +
+          owned(i).length +
+          (s.players[i].dragon || s.players[i].dragonMs != null
+            ? `<span class="dragon-stat${s.players[i].dragon ? " holding" : ""}" title="Dragon Time">🐉 <time class="dragon-time">${dragonClock(s.players[i])}</time></span>`
+            : "") +
           "</small></strong></button>",
       )
       .join("");
+  updateDragonTimers();
   if (controls || coupons) $("#players").scrollTop = 0;
   for (const button of document.querySelectorAll("[data-coupon]")) {
     button.onclick = async () => {
@@ -637,6 +668,8 @@ function render(
     button.onclick = () => {
       if (busy) return;
       modal(avatar(i) + bi(...names[i]), playerProfile(i));
+      dialog.querySelector(".dragon-asset").dataset.user = names[i][1];
+      updateDragonTimers();
       const editor = dialog.querySelector(".local-character");
       if (editor) localCharacterButton(editor, i, s.players[i].character, character => {
         s.players[i].character = character;
@@ -1143,6 +1176,7 @@ async function finishTurn(offerAtZero = false) {
       if (next.wrapped) s.round++;
     }
   }
+  if (s.over) syncDragonClock(s);
   if (p.out) delete s.bonus;
   save();
 }
@@ -1152,6 +1186,7 @@ function humanLeft() {
 function resumeClassic() {
   s.roundLimit = null;
   s.over = false;
+  syncDragonClock(s);
   s.turn = s.order?.find(i => !s.players[i].out) ?? s.players.findIndex(p => !p.out);
   s.round++;
   s.bonus = false;
@@ -1229,6 +1264,11 @@ if (solo) {
     s.edition = worldMap;
   if (!s) start();
   else {
+    // Legacy saves don't contain the purchase time. Count from this load.
+    if (!s.over && s.players.some(p=>p.dragon && p.dragonSince == null)) {
+      syncDragonClock(s);
+      save();
+    }
     // Old offline games stopped at 20 before modes existed. Keep the score
     // available and let players resume at the first live seat of round 21.
     if (s.roundLimit === undefined)
@@ -1255,7 +1295,8 @@ if (solo) {
     characterButton,
     previewBoard,
     landing,
-    render(game, users, seat, bankAction, connected) {
+    render(game, users, seat, bankAction, connected, offset = 0) {
+      clockOffset = offset;
       s = game;
       users.forEach((name, i) => (names[i][1] = name));
       render(bankAction, connected, seat);
