@@ -1,3 +1,4 @@
+import { defaultLook } from "../character.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -87,6 +88,17 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await Promise.all([b.register(), c.register(), d.register()]);
     },
   );
+  const custom = {...defaultLook, hat:3, glasses:1, gait:4};
+  await t.test("Character edits require login, validate options and survive sign-in", async () => {
+    await client("Anon").post("character",{character:custom},401);
+    for (const value of [null, {}, {...custom,gait:6}, {...custom,hat:"3"}, {...custom,key:1}])
+      await a.post("character",{character:value},400);
+    await a.post("character",{character:custom});
+    await b.post("character",{character:defaultLook});
+    await a.post("logout");
+    await a.post("login", a.credentials);
+    assert.deepEqual((await a.post("session")).character,custom);
+  });
   await t.test(
     "Starting budgets are assigned by the host, including new seats",
     async () => {
@@ -105,6 +117,10 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await a.post("resize", { code, capacity: 4 });
       await d.post("join", { code });
       const state = await stream("state", (s) => s.users.length === 4);
+      assert.deepEqual(state.game.players[0].character, custom);
+      assert.deepEqual(state.game.players[1].character, defaultLook);
+      assert.equal(state.game.players[2].character, undefined);
+      await a.post("character",{character:defaultLook},409);
       assert.deepEqual(
         state.game.players.map((p) => p.cash),
         [10000, 5000, 1000, 9000],

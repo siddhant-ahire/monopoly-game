@@ -1,3 +1,4 @@
+import { figure, pace, stridePose } from "./figure.js";
 import { dieMotion, tossMs } from "./dice-motion";
 import { propertyArt, miniature } from "./landmarks.js";
 import * as T from "three";
@@ -627,47 +628,11 @@ const road = mesh(
 );
 road.castShadow = road.receiveShadow = false;
 
+export function buildCharacter(root, look, seat = 0) {
+  return figure({group, ...shapes}, root, people[seat], seat, look);
+}
 const walkers = people.map((color, i) => {
-  const root = group(promenade),
-    body = group(root, 0, -0.09, 0);
-  const skin = ["#f8ae77", "#c97e4f", "#ffbc86", "#e79860"][i % 4];
-  const hair = "#362039";
-  const disc = ball(root, color, 1, 0, -0.416, -0.09);
-  disc.scale.set(0.304, 0.076, 0.14);
-  const head = group(body, 0, 0.32, 0);
-  ball(head, hair, 0.205, 0, 0.02, -0.04);
-  box(head, skin, 0.375, 0.348, 0.35, 0, 0, 0.018, 0.14);
-  for (const sign of [-1, 1]) {
-    ball(head, skin, 0.052, sign * 0.18, -0.02, 0.02);
-    ball(head, "#241926", 0.029, sign * 0.083, 0.001, 0.19).scale.y = 0.044;
-    ball(head, white, 0.009, sign * 0.083 + 0.006, 0.014, 0.216);
-  }
-  mesh(
-    head,
-    new T.TorusGeometry(0.043, 0.009, 6, 12, Math.PI),
-    hair,
-    0,
-    -0.057,
-    0.194,
-  ).rotation.z = Math.PI;
-  ball(head, color, 0.22, 0, 0.13, -0.005).scale.y = 0.146;
-  box(head, color, 0.435, 0.055, 0.32, 0, 0.105, 0.102, 0.027);
-  ball(head, white, 0.035, 0, 0.179, 0.203);
-  box(body, color, 0.283, 0.29, 0.205, 0, 0.035, 0, 0.072);
-  box(body, white, 0.275, 0.03, 0.21, 0, -0.043, 0, 0.014);
-  const limbs = [-1, 1].map((sign) => {
-    let arm = group(body, sign * 0.165, 0.12, 0),
-      leg = group(body, sign * 0.074, -0.087, 0);
-    arm.rotation.z = sign * 0.18;
-    box(arm, color, 0.098, 0.148, 0.119, 0, -0.05, 0, 0.044);
-    ball(arm, skin, 0.057, 0, -0.151, 0);
-    box(leg, navy, 0.118, 0.213, 0.13, 0, -0.083, 0, 0.035);
-    box(leg, white, 0.137, 0.096, 0.21, 0, -0.19, 0.033, 0.034);
-    return { arm, leg, sign };
-  });
-  root.traverse((o) => {
-    o.castShadow = o.receiveShadow = false;
-  });
+  const root = group(promenade);
   const pointer = group(promenade);
   const arrow = mesh(
     pointer,
@@ -678,7 +643,7 @@ const walkers = people.map((color, i) => {
     0,
   );
   arrow.castShadow = arrow.receiveShadow = false;
-  return { root, body, limbs, pointer };
+  return { root, pointer, ...buildCharacter(root, null, i) };
 });
 
 // Position name tags in screen space so the text stays sharp on small displays.
@@ -706,7 +671,7 @@ function positionLabels() {
     const { w, h } = tagMetrics[i];
     const x = ((root.position.x - cam.left) / (cam.right - cam.left)) * size;
     const y =
-      ((cam.top - root.position.y - 0.49 * root.scale.y) /
+      ((cam.top - root.position.y - (walkers[i].hatHeight || 0.49) * root.scale.y) /
         (cam.top - cam.bottom)) *
       size;
     items.push({ tag, x, y, w, h, top: Math.max(0, y - h - 2) });
@@ -847,7 +812,8 @@ function layout(players, moving = -1) {
 }
 let labelsDirty = false;
 export async function walk(i, n, players, last) {
-  const { root, body, limbs } = walkers[i];
+  const walker = walkers[i];
+  const { root, body, gait } = walker;
   const from = root.position.clone(),
     initial = root.scale.x,
     heading = body.rotation.y;
@@ -863,10 +829,10 @@ export async function walk(i, n, players, last) {
     Math.abs(dx) > Math.abs(dy) ? Math.sign(dx) * 1.18 : dy > 0 ? 2.62 : 0.35;
   const long = from.distanceTo(to) > 1.65;
   const cycles = long ? 2 : 1;
-  await animate(long ? 525 : 335, (t) => {
+  await animate((long ? 525 : 335) * pace[gait], (t) => {
     labelsDirty = true;
     const phase = t * cycles * Math.PI * 2;
-    const stride = Math.sin(phase);
+
     if (bend) {
       const split = turnOut ? 0.35 : 0.65;
       if (t < split) root.position.lerpVectors(from, bend, t / split);
@@ -876,15 +842,7 @@ export async function walk(i, n, players, last) {
     body.rotation.y =
       T.MathUtils.lerp(heading, angle, Math.min(1, t * 4)) *
       (last ? Math.min(1, (1 - t) * 4) : 1);
-    body.position.y = -0.09 + 0.043 * stride * stride;
-    body.rotation.z = 0.079 * stride;
-    for (const { arm, leg, sign } of limbs) {
-      arm.rotation.x = sign * 0.92 * stride;
-      arm.rotation.z = sign * (0.18 + 0.26 * Math.abs(stride));
-      leg.rotation.x = -sign * 0.84 * stride;
-      leg.position.y =
-        -0.087 + 0.052 * Math.max(0, sign * Math.cos(phase)) * Math.abs(stride);
-    }
+    stridePose(walker,phase);
   });
   walkers[i].pointer.visible = true;
   tags[i].classList.toggle("compact", compact);
@@ -1030,6 +988,13 @@ export function sync(players, owners, levels, labels = [], loans = []) {
   displayBoard(gameTiles, gameEdition);
   board.dataset.rentLevels = levels.map((l, n) => (loans[n] ? 0 : l)).join("");
 
+  players.forEach(({character}, i) => {
+    const walker = walkers[i];
+    const key = JSON.stringify(character);
+    if (walker.key === key) return;
+    walker.root.clear();
+    Object.assign(walker, buildCharacter(walker.root, character, i), { key });
+  });
   layout(players);
   tags.forEach((tag, i) => {
     tag.hidden = !walkers[i].root.visible;

@@ -85,7 +85,7 @@ async function post(path, body = {}) {
   if (!response.ok) throw Error(data.error);
   return data;
 }
-export async function online({ render, motion, results, previewBoard, landing }) {
+export async function online({ characterButton, render, motion, results, previewBoard, landing }) {
   const sidebar = $("aside"),
     roll = $("#roll");
   const lobby = document.createElement("section");
@@ -168,7 +168,7 @@ export async function online({ render, motion, results, previewBoard, landing })
     }
     lobby.innerHTML = `<div class="symbol">${icon(Users)}</div>
   <h2>${bi("नमस्कार, " + session.user, "Welcome, " + session.user)}</h2>
-  <p>${bi("मित्राला कोड पाठवा", "Create a room and share its code")}</p>
+  <button id="character" type="button"></button>
   ${pickerHTML}${modePicker(true)}${boardPicker(9)}<label class="seats">${bi("तुमच्यासह एकूण खेळाडू", "Total players including you")}<select id="capacity" aria-label="Room capacity">${options(2)}</select></label>
   <label class="seats">${bi("खेळाचा क्रम", "Turn order")}<select id="turn-order" aria-label="Turn order"><option value="lucky">Lucky Dice</option><option value="join">Join order</option></select></label>
   ${budgetPicker()}
@@ -176,6 +176,7 @@ export async function online({ render, motion, results, previewBoard, landing })
   <form><label>${bi("मित्राचा कोड", "Friend’s room code")}<input id="code" maxlength="32" autocapitalize="characters" spellcheck="false" required autocomplete="off" placeholder="XXXXXXXXXX"></label>
   <div role="alert"></div><button class="secondary">${bi("सामील व्हा", "Join room")}</button></form>
   <button id="logout">${icon(LogOut)} Sign out</button>${solo}`;
+    characterButton($("#character"), session, post);
     setupMode(lobby);
     validateBudget = setupBudgets(
       lobby,

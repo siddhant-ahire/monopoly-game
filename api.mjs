@@ -9,13 +9,16 @@ import {
 } from "./data.js";
 import { randomInt, randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { validLook } from "./character.js";
+import { mkdir, readFile, writeFile, rename, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 import { syncPilot, tickPilot, playMove, canRemove, ballotState, votePilot } from "./pilot.mjs";
 import { fresh, removeSeat } from "./match.mjs";
 const hash = promisify(scrypt),
   id = () => randomBytes(24).toString("hex");
 const directory = resolve(process.env.GAME_DATA || ".private");
+const accountFile = name => resolve(directory,
+  createHash("sha256").update(name.toLowerCase()).digest("hex") + ".json");
 // In hybrid mode ICE chooses a route independently for each pair of players.
 export function callConfig({ CALL_MODE = "hybrid", ICE_SERVERS = "[]" } = process.env) {
   if (CALL_MODE === "direct")
@@ -317,6 +320,7 @@ export async function api(req, res, next) {
     if (path === "session")
       return reply({
         user,
+        character: user ? session.character : undefined,
         room: room?.code,
         edition: room?.game.edition,
         rtc: user ? callConfig() : null,
@@ -342,10 +346,7 @@ export async function api(req, res, next) {
           "Use 2–16 letters or digits and a password of 8–128 characters",
         );
       await mkdir(directory, { recursive: true, mode: 0o700 });
-      const file = resolve(
-        directory,
-        createHash("sha256").update(name.toLowerCase()).digest("hex") + ".json",
-      );
+      const file = accountFile(name);
       const record = await readFile(file, "utf8")
         .then(JSON.parse)
         .catch((err) => {
@@ -376,12 +377,30 @@ export async function api(req, res, next) {
       const key = id();
       sessions.set(key, {
         user: record?.name || name,
+        character: validLook(record?.character) ? record.character : undefined,
         exp: Date.now() + 86400000,
       });
       cookie(key, 86400);
       return reply();
     }
     if (!user) return error("Please sign in again", 401);
+    if (path === "character") {
+      if (room) return error("Leave the room before changing character", 409);
+      if (!validLook(b.character)) return error("Invalid character");
+      const file = accountFile(user);
+      const record = JSON.parse(await readFile(file, "utf8"));
+      const temp = file + "." + id() + ".tmp";
+      try {
+        await writeFile(temp, JSON.stringify({ ...record, character: b.character }), { flag: "wx", mode: 0o600 });
+        await rename(temp, file);
+      } catch (err) {
+        await unlink(temp).catch(() => {});
+        throw err;
+      }
+      for (const active of sessions.values())
+        if (active.user === user) active.character = b.character;
+      return reply({ character: b.character });
+    }
     if (path === "logout") {
       if (room && room.streams[room.users.indexOf(user)]?.token === token)
         disconnect(room, room.users.indexOf(user));
@@ -419,6 +438,9 @@ export async function api(req, res, next) {
       do {
         code = randomBytes(5).toString("hex").toUpperCase();
       } while (rooms.has(code));
+      const game = fresh(1, size, roundLimit, budgets[0]);
+      if (edition) game.edition = edition;
+      if (session.character) game.players[0].character = session.character;
       rooms.set(code, {
         code,
         capacity,
@@ -430,7 +452,7 @@ export async function api(req, res, next) {
         music: { videoId: null, playing: false, position: 0, rev: 0 },
         startingCash,
         budgets,
-        game: { ...fresh(1, size, roundLimit, budgets[0]), ...(edition && { edition }) },
+        game,
         last: Date.now(),
         epoch: 0,
       });
@@ -470,6 +492,7 @@ export async function api(req, res, next) {
       r.users.push(user);
       r.streams.push(null);
       r.game.players.push({
+        ...(session.character && { character: session.character }),
         cash: r.budgets[r.game.players.length] ?? r.startingCash,
         pos: 0,
       });

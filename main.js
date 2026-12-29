@@ -94,7 +94,7 @@ const names = people.map((_, i) => [
 ]);
 const avatar = (
   i,
-) => `<svg class="avatar" viewBox="0 0 40 44" aria-hidden="true">
+) => s?.players[i]?.character ? portrait(s.players[i].character,i) : `<svg class="avatar" viewBox="0 0 40 44" aria-hidden="true">
 <path fill="${people[i]}" d="M3 43q0-16 17-16t17 16z"/>
 <rect x="5" y="6" width="30" height="29" rx="13" fill="#362039"/>
 <rect x="7" y="10" width="26" height="23" rx="10" fill="${["#f8ae77", "#c97e4f", "#ffbc86", "#e79860"][i % 4]}"/>
@@ -242,26 +242,24 @@ function settings() {
     ],
   );
   setupMode(dialog);
+  const prior = s.players.map(p=>p.nickname);
   const fillNames = () => {
     const inputs = $("#nicknames");
-    const prior = Array.from(
-      inputs.children,
-      (l) => l.querySelector("input").value,
-    );
+    inputs.querySelectorAll("input").forEach((input,i)=> prior[i]=input.value);
+    const looks = offlineLooks();
     inputs.innerHTML = Array.from(
       { length: +$("#human").value },
       (_, i) =>
-        "<label>" +
+        '<div class="local-seat"><label>' +
         bi("खेळाडू " + (i + 1), "Name (optional)") +
         '<input maxlength="16" placeholder="' +
         (i === 0 ? "सिद्धांत" : "Player " + (i + 1)) +
-        '"></label>',
+        '"></label><button type="button" class="local-character"></button></div>',
     ).join("");
-    inputs
-      .querySelectorAll("input")
-      .forEach(
-        (input, i) => (input.value = prior[i] ?? s.players[i]?.nickname ?? ""),
-      );
+    inputs.querySelectorAll(".local-seat").forEach((row,i)=>{
+      row.querySelector("input").value = prior[i] ?? "";
+      localCharacterButton(row.querySelector("button"),i,looks[i]);
+    });
   };
   $("#human").onchange = fillNames;
   let fill = () => {
@@ -286,6 +284,7 @@ await Promise.all([
   document.fonts.load("800 40px Outfit", "Test"),
 ]);
 const { sync, interact, toss, walk, previewBoard } = await import("./scene");
+const { portrait, characterButton, localCharacterButton, offlineLooks } = await import("./studio.js");
 const owned = (i) => tiles.map((_, n) => n).filter((n) => s.owners[n] === i);
 const cost = (n) => tiles[n].price / 2,
   rent = (n) => rentFor(s, n);
@@ -324,6 +323,7 @@ function start(
 ) {
   viewBoard({ size, edition });
   notices.reset();
+  const looks = offlineLooks();
   s = {
     edition,
     size,
@@ -334,6 +334,7 @@ function start(
         cash: budgets[i] ?? defaultBudget,
         pos: 0,
         nickname: nicknames[i],
+        ...(i < humans && looks[i] && {character: looks[i]}),
       })),
     owners: Array(tiles.length).fill(null),
     levels: Array(tiles.length).fill(0),
@@ -411,6 +412,7 @@ function playerProfile(i) {
       perks.push(bi(names[j][0] + " · भाडेमाफी पास " + count, count + " rent passes from " + names[j][1]));
   });
   return `<div class="profile-body" tabindex="0">
+    ${solo && i < s.humans ? '<button type="button" class="local-character"></button>' : ""}
     <div class="profile-totals">
       <div>${icon(Wallet)}${bi("रोख रक्कम", "Cash balance")}<strong>${money(player.cash)}</strong></div>
       <div>${icon(ChartNoAxesCombined)}${bi("एकूण संपत्ती", "Net worth")}<strong>${money(net(i))}</strong></div>
@@ -597,7 +599,15 @@ function render(
     const i = Number(button.dataset.seat);
     if (seat === i) button.classList.add("self");
     button.onclick = () => {
-      if (!busy) modal(avatar(i) + bi(...names[i]), playerProfile(i));
+      if (busy) return;
+      modal(avatar(i) + bi(...names[i]), playerProfile(i));
+      const editor = dialog.querySelector(".local-character");
+      if (editor) localCharacterButton(editor, i, s.players[i].character, character => {
+        s.players[i].character = character;
+        save();
+        render();
+        dialog.querySelector("h2").innerHTML = avatar(i) + bi(...names[i]);
+      });
     };
   }
   roll.disabled = busy;
@@ -1202,6 +1212,7 @@ if (solo) {
   if (landing) previewBoard(landing, 9, true);
   document.documentElement.classList.remove("resolving-board");
   await online({
+    characterButton,
     previewBoard,
     landing,
     render(game, users, seat, bankAction, connected) {
