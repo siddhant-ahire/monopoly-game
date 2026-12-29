@@ -409,11 +409,36 @@ export const principal = (g, n) => propertyValue(g, n) / 2;
 export const payoff = (g, n) =>
   principal(g, n) + Math.round(principal(g, n) / 10);
 export const debt = (g, n) => g.loans?.[n] ?? 0;
+export const dragonPrice = g => g.dragonPrice ?? 3 * defaultBudget;
+export const dragonOwner = g => g.players.findIndex(p => p.dragon > 0);
+export const hasAssets = (g,i) => !!g.players[i].dragon || g.owners.includes(i);
+
+// Ownership lives on the seat so a departing player returns the dragon automatically.
+export function dragonDeal(g, action, mr, en) {
+  const p = g.players[g.turn];
+  if (!p || p.out || g.over) return null;
+  if (action === "buyDragon") {
+    const price = dragonPrice(g);
+    if (dragonOwner(g) !== -1 || p.cash < price) return null;
+    p.cash -= price;
+    p.dragon = price;
+    const amount = formatMoney(price, g.edition);
+    return [mr + " · ड्रॅगनची सुटका −" + amount, en + " freed the dragon for " + amount];
+  }
+  if (action === "sellDragon" && p.dragon) {
+    const amount = formatMoney(p.dragon, g.edition);
+    p.cash += p.dragon;
+    delete p.dragon;
+    return [mr + " · ड्रॅगन विकला +" + amount, en + " returned the dragon for " + amount];
+  }
+  return null;
+}
+
 export function netWorth(g, i) {
   return g.owners.reduce(
     (value, owner, n) =>
       owner === i ? value + propertyValue(g, n) - debt(g, n) : value,
-    g.players[i].cash,
+    g.players[i].cash + (g.players[i].dragon || 0),
   );
 }
 export function loanAssets(g, repay = false) {

@@ -30,6 +30,7 @@ export function chooseAction(g) {
         : ["continue"];
     case "rescue": {
       if (p.cash === 0) return ["keep"];
+      if (p.dragon) return ["sellDragon"];
       // Start with the smallest loan covering the gap, or the largest available.
       const available = loanAssets(g);
       const value = available.length ? principal : saleValue;

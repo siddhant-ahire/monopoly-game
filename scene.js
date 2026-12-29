@@ -1,3 +1,5 @@
+import { makeDragon } from "./dragon.js";
+import { reactions } from "./reactions.js";
 import { figure, pace, stridePose } from "./figure.js";
 import { dieMotion, tossMs } from "./dice-motion";
 import { propertyArt, miniature } from "./landmarks.js";
@@ -646,6 +648,8 @@ const walkers = people.map((color, i) => {
   return { root, pointer, ...buildCharacter(root, null, i) };
 });
 
+const dragon=makeDragon(promenade,{...shapes,group,mesh});
+
 // Position name tags in screen space so the text stays sharp on small displays.
 const tags = people.map((color, i) => {
   const tag = document.createElement("span");
@@ -656,6 +660,9 @@ const tags = people.map((color, i) => {
   board.append(tag);
   return tag;
 });
+const emotes=reactions(board,walkers,tags);
+export const react=emotes.play;
+export const resetEmotes=emotes.clear;
 let tagMetrics = [];
 function measureLabels() {
   tagMetrics = tags.map((t) => ({ w: t.offsetWidth, h: t.offsetHeight }));
@@ -665,6 +672,7 @@ function positionLabels() {
   const size = board.clientWidth;
   if (!size || !tagMetrics.length) return;
   const items = [];
+  const perch = dragon.perch();
   walkers.forEach(({ root }, i) => {
     const tag = tags[i];
     if (tag.hidden || !root.visible) return;
@@ -674,8 +682,26 @@ function positionLabels() {
       ((cam.top - root.position.y - (walkers[i].hatHeight || 0.49) * root.scale.y) /
         (cam.top - cam.bottom)) *
       size;
-    items.push({ tag, x, y, w, h, top: Math.max(0, y - h - 2) });
+    items.push({tag, x, y, w, h, top: Math.max(0, y-h-2)});
   });
+  // Keep a gap in the name strip for the dragon instead of lifting every
+  // nearby name onto the properties. Only wrap a label if neither side fits.
+  if (perch) {
+    const cx=(perch.x-cam.left)*size/12.7, cy=(cam.top-perch.y)*size/13.6;
+    const halfW=perch.size*size*.065, halfH=perch.size*size*.041;
+    const strip=items.filter(t=>t.top<cy+halfH && t.top+t.h>cy-halfH);
+    let left=cx-halfW-2, right=cx+halfW+2;
+    for (const t of strip.sort((a,b)=>Math.abs(a.x-cx)-Math.abs(b.x-cx))) {
+      if (Math.abs(t.x-cx)>halfW+t.w/2 && (t.x+t.w/2<left || t.x-t.w/2>right)) continue;
+      if (t.x<=cx && left>=t.w) {
+        t.x=left-t.w/2;
+        left-=t.w+2;
+      } else if (t.x>cx && right+t.w<=size) {
+        t.x=right+t.w/2;
+        right+=t.w+2;
+      } else t.top=cy>size/2 ? t.top-t.h-2 : t.top+t.h+2;
+    }
+  }
   // Neighbours and players sharing a square get separate, colour-matched tags.
   items.sort((a, b) => a.x - b.x);
   for (const [i, item] of items.entries()) {
@@ -812,6 +838,7 @@ function layout(players, moving = -1) {
 }
 let labelsDirty = false;
 export async function walk(i, n, players, last) {
+  await emotes.beforeMove();
   const walker = walkers[i];
   const { root, body, gait } = walker;
   const from = root.position.clone(),
@@ -988,6 +1015,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
   displayBoard(gameTiles, gameEdition);
   board.dataset.rentLevels = levels.map((l, n) => (loans[n] ? 0 : l)).join("");
 
+  dragon.sync(players,walkers,harbour.scale.x);
   players.forEach(({character}, i) => {
     const walker = walkers[i];
     const key = JSON.stringify(character);
@@ -1098,6 +1126,7 @@ function animate(ms, fn) {
   });
 }
 export async function toss(values) {
+  await emotes.beforeMove();
   const pose = dicePose(values);
   if (motionPreference.matches) return pose(1);
   await animate(tossMs, pose);
@@ -1142,10 +1171,11 @@ export function interact(click) {
       g.position.y = 0.02 * Math.sin(now * 0.003 + i);
     });
     // Project the labels from the exact pose used for this frame.
-    if (labelsDirty) {
-      positionLabels();
-      labelsDirty = false;
-    }
+    const restore = emotes.frame(now,motionPreference.matches);
+    if (labelsDirty || restore) positionLabels();
+    labelsDirty = !!restore;
+    dragon.tick(now,motionPreference.matches);
     renderer.render(scene, cam);
+    restore?.();
   });
 }

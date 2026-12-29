@@ -17,7 +17,9 @@ export function offer(g, trade = false) {
   const enough = maximum >= price;
   const loanLimit = assets.reduce((sum, n) => sum + principal(g, n), 0);
   const canBorrow = loanLimit >= gap;
-  const message = upgrade
+  const message = g.players[g.turn].dragon
+    ? bi("ड्रॅगन विकून पैसे मिळवा", "Return the dragon for " + money(g.players[g.turn].dragon) + " or choose another option.")
+    : upgrade
     ? trade
       ? enough
         ? bi(

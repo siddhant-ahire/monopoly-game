@@ -565,6 +565,7 @@ export async function online({ characterButton, render, motion, results, preview
           "</div>" +
           summary +
           "<footer>" +
+          (g.players[i].dragon ? '<button data-action="sellDragon">' + bi("ड्रॅगन विका","Sell dragon") + '</button>' : "") +
           (canBorrow
             ? '<button data-action="mortgage">' + borrow + "</button>"
             : "") +
@@ -577,6 +578,8 @@ export async function online({ characterButton, render, motion, results, preview
           '<button data-action="skip">' +
           skip +
           "</button></footer>";
+        const dragonSale = prompt.querySelector('[data-action="sellDragon"]');
+        if (dragonSale) dragonSale.onclick = () => act("sellDragon");
         prompt.querySelector('[data-action="skip"]').onclick = () =>
           act("skip");
         if (trade)
@@ -627,7 +630,7 @@ export async function online({ characterButton, render, motion, results, preview
         );
         const half = voucherRent(g);
         if (g.players[i].cash < (half || rentFor(g, n)))
-          text += g.owners.includes(i)
+          text += (g.owners.includes(i) || g.players[i].dragon)
             ? bi(
                 "उरलेल्या रकमेसाठी विक्री, व्यवहार किंवा तारण निवडा",
                 "After payment, sell, trade or mortgage assets",

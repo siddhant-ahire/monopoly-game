@@ -586,3 +586,25 @@ body:not(.world-home) #brand .globe {
   max-width: min(55vw, 520px);
   overflow-wrap: anywhere;
 }
+#dragon {
+  position:absolute;
+  left:50%;
+  top:calc(49.63% + 23.68% * var(--harbour-scale,1));
+  transform:translate(-50%,-50%) scale(var(--harbour-scale,1));
+  display:flex; align-items:center; justify-content:flex-end;
+  width:22cqw; height:7.25cqw; padding:0;
+  color:#fff; background:transparent; z-index:1;
+}
+#dragon span {
+  border:1px solid #ffe084; background:#153359; color:#ffdf71;
+  box-shadow:0 2px 0 #10335866; font:800 1.75cqw/1.2 Outfit,sans-serif;
+  padding:.42cqw .72cqw; border-radius:1.2cqw;
+  max-width:11cqw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+#dragon:hover span, #dragon:focus-visible span {background:#2152a9;}
+.dragon-asset {display:flex;gap:8px;align-items:center;background:#fff4ce;border-radius:12px;padding:10px;margin-bottom:12px;}
+#board[data-performance] #logo { opacity:0; }
+#board #logo { transition:opacity .17s; }
+@media(max-width:600px) {
+  #dragon span {font-size:2.5cqw; max-width:16cqw; margin-right:-5cqw;}
+}

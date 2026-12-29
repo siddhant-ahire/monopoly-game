@@ -224,10 +224,11 @@ export function rescueChoices(g, online) {
     `<button type="button" data-action="${action}" ${enabled ? "" : "disabled"}>${bi(m, e)}</button>`;
   return `<section class="rescue-options">
  <strong>${cash < 0 ? bi(money(-cash) + " कमी", "Cover your shortfall") : bi("शिल्लक ₹०", "Zero balance")}</strong>
- ${option("cashOut", "बँकेला विका", "Sell to bank")}
+ ${g.players[i].dragon ? option("sellDragon","ड्रॅगन विका","Sell dragon · "+money(g.players[i].dragon)) : ""}
+ ${g.owners.includes(i) ? option("cashOut", "बँकेला विका", "Sell to bank") : ""}
  ${option("offer", "खेळाडूशी व्यवहार करा", "Trade", free && buyer)}
  ${option("mortgage", "तारण ठेवून कर्ज घ्या", "Mortgage", free)}
- ${!free ? bi("सर्व मालमत्ता तारण आहेत. विक्रीतून कर्ज वजा होईल.", "All properties are mortgaged. Sales deduct outstanding loans.") : !buyer ? bi("व्यवहारासाठी खरेदीदार उपलब्ध नाही.", "No eligible buyer available.") : ""}
+ ${!g.owners.includes(i) ? "" : !free ? bi("सर्व मालमत्ता तारण आहेत. विक्रीतून कर्ज वजा होईल.", "All properties are mortgaged. Sales deduct outstanding loans.") : !buyer ? bi("व्यवहारासाठी खरेदीदार उपलब्ध नाही.", "No eligible buyer available.") : ""}
  ${cash === 0 ? option("keep", "पुढे जा", "Keep playing") : ""}</section>`;
 }
 export function rescueDialog(g) {
@@ -250,6 +251,7 @@ export function rescueDialog(g) {
 }
 export async function rescueAction(g, names, action, online) {
   switch (action) {
+    case "sellDragon":
     case "keep":
       return [];
     case "offer":

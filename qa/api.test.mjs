@@ -117,6 +117,7 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await a.post("resize", { code, capacity: 4 });
       await d.post("join", { code });
       const state = await stream("state", (s) => s.users.length === 4);
+      assert.equal(state.game.dragonPrice,30000);
       assert.deepEqual(state.game.players[0].character, custom);
       assert.deepEqual(state.game.players[1].character, defaultLook);
       assert.equal(state.game.players[2].character, undefined);
@@ -129,6 +130,36 @@ test("Local API with temporary accounts", { timeout: 30000 }, async (t) => {
       await stream("ended");
     },
   );
+  await t.test("Dragon price and ownership are authoritative across four clients", async () => {
+    const {code}=await a.post("create",{capacity:4,startingCash:5000});
+    const streams=[await a.events()];
+    for (const player of [b,c,d]) {
+      await player.post("join",{code});
+      streams.push(await player.events());
+    }
+    await streams[0]("state",s=>s.ready);
+    await a.post("move",{code,rev:0,action:"buyDragon",assets:[1]},409);
+    let rev=0;
+    for (const [to,player,cash] of [[1,b,4000],[2,c,4000],[3,d,2000]]) {
+      await a.post("move",{code,rev:rev++,action:"offer",assets:{to,
+        give:{cash:0,cards:[],passes:1},take:{cash,cards:[]}}});
+      await player.post("move",{code,rev:rev++,action:"accept"});
+    }
+    await a.post("move",{code,rev:rev++,action:"buyDragon"});
+    for(const stream of streams) {
+      const {game}=await stream("state",s=>s.game.rev===rev);
+      assert.equal(game.players[0].dragon,15000);
+      assert.equal(game.players[0].cash,0);
+    }
+    await b.post("move",{code,rev,action:"sellDragon"},409);
+    await a.post("move",{code,rev:rev++,action:"sellDragon"});
+    for(const stream of streams) {
+      const {game}=await stream("state",s=>s.game.rev===rev);
+      assert.equal(game.players[0].dragon,undefined);
+      assert.equal(game.players[0].cash,15000);
+    }
+    await a.post("leave",{code});
+  });
   await t.test("Lucky Dice gates gameplay and preserves rolls across reconnect", async () => {
     const { code } = await a.post("create", { capacity: 2, lucky: true });
     const host = await a.events();

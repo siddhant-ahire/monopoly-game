@@ -5,6 +5,7 @@ export function snapshot(g) {
   return {
     rev: g.rev,
     turn: g.turn,
+    dragon: g.players.findIndex(p=>p.dragon),
     upgradeVouchers: g.players[g.turn]?.upgradeVouchers ?? 0,
     swapVouchers: g.players[g.turn]?.swapVouchers ?? 0,
     cash: g.players.map((p) => p.cash),
@@ -26,7 +27,8 @@ export function transactions(before, after, game) {
   const from = before.cash[i];
   if (
     game.transfer &&
-    (from !== balance || before.owners.some((o, n) => o !== after.owners[n]))
+    (from !== balance || game.transfer.give.passes || game.transfer.take.passes ||
+      before.owners.some((o, n) => o !== after.owners[n]))
   ) {
     const { to, give, take } = game.transfer;
     return [
@@ -62,6 +64,7 @@ export function transactions(before, after, game) {
     assets,
     rows: [{ i, from: old, to: balance }],
   });
+  if (before.dragon !== after.dragon) return [entry(after.dragon === i ? "buyDragon" : "sellDragon")];
   const peer = after.cash.findIndex((v, j) => j !== i && v !== before.cash[j]);
   if (peer >= 0) {
     const rent = entry("rent", [n]);

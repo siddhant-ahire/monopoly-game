@@ -120,7 +120,7 @@ const lessons = [
     "भाडे आणि माफी",
     "Rent and waivers",
     "दुसऱ्याच्या जागेवर भाडे द्या किंवा त्या भेटीसाठी माफी मागा. मालकाचा भाडेमाफी पास असल्यास तो कधी वापरायचा हे तुम्ही ठरवा. नकार मिळाल्यावरही पास वापरता येतो. मिस्ट्री बॉक्सचे एक कूपन वापरून कोणत्याही मालकाला अर्धे भाडे द्या किंवा कूपन पुढच्या वेळेसाठी ठेवा. शिल्लक ऋण असल्यास मालमत्ता बँकेला विका, रोख रकमेसाठी व्यवहार करा किंवा तारण ठेवा. पैसे आणि मालमत्ता दोन्ही संपल्यावरच तुम्ही बाद होता.",
-    "Pay the owner or request a waiver for this visit. You can use one rent pass from that owner, even after a refusal. Paying saves the pass for later. A Mystery Box voucher halves one rent payment to any owner. Choose it instead of a pass, even after a waiver is declined. The owner receives half. Unused vouchers carry over. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can still play if you own property. With no cash or property left you are out.",
+    "Pay the owner or request a waiver for this visit. You can use one rent pass from that owner, even after a refusal. Paying saves the pass for later. A Mystery Box voucher halves one rent payment to any owner. Choose it instead of a pass, even after a waiver is declined. The owner receives half. Unused vouchers carry over. Sell to the bank, trade for cash or mortgage assets to cover negative cash. Combine options until the shortfall is covered. At zero you can keep playing if you have property or the dragon. You are out when you have neither cash nor assets.",
   ],
   [
     KeyRound,
@@ -223,6 +223,11 @@ function rates() {
 }
 function specials() {
   return `<div class="lessons">${[
+    [
+      KeyRound, "ड्रॅगन", "Dragon",
+      "फासे टाकण्यापूर्वी पिंजऱ्यावर टॅप करा. एकच ड्रॅगन आहे. किंमत सर्वाधिक सुरुवातीच्या रकमेच्या तिप्पट आहे. ड्रॅगन तुमच्यासोबत उडतो. तो विकल्यावर पूर्ण रक्कम परत मिळते. तो पुन्हा पिंजऱ्यात जातो.",
+      "Tap the cage before rolling. There’s one dragon, priced at three times the highest starting budget. It flies with you and counts toward your net worth. Sell it for a full refund before a roll or when short of cash. It returns to the cage for anyone to buy.",
+    ],
     [Flag, "सुरुवात", "Start", "₹२,००० मिळवा.", "Collect ₹2,000."],
     [
       Footprints,

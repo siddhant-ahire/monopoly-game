@@ -15,6 +15,8 @@ import {
 import "./receipts.css";
 
 const labels = {
+  buyDragon: ["ड्रॅगनची सुटका", "Dragon freed", Gift],
+  sellDragon: ["ड्रॅगन विकला", "Dragon returned", Coins],
   buy: ["मालमत्ता खरेदी", "Purchased", Building2],
   sell: ["बँकेला विक्री", "Sold to bank", Landmark],
   upgrade: ["बांधकाम", "Upgraded", Building2],
@@ -76,7 +78,7 @@ function flyDeed(tray, el, player, tile, buying) {
   );
   motion.onfinish = () => card.remove();
 }
-export function receipts(avatar, names, solo, playSound) {
+export function receipts(avatar, names, solo, playSound, react) {
   const tray = document.createElement("div");
   tray.id = "receipts";
   tray.setAttribute("role", "status");
@@ -175,6 +177,9 @@ export function receipts(avatar, names, solo, playSound) {
       if (solo) current.rev = undefined;
       const changes = transactions(previous, current, game);
       previous = current;
+      // React to the live transaction, even if a previous receipt is still on screen.
+      const latest = changes.at(-1);
+      if (latest) react?.(latest.kind,latest.rows);
       for (const change of changes) {
         queue.push({
           ...change,

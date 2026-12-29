@@ -80,7 +80,7 @@ import {
   transactLoan,
   loanLog,
   debt,
-  netWorth,
+  netWorth, dragonPrice, dragonDeal, dragonOwner, hasAssets,
   sellToBank,
   saleLog,
 } from "./data";
@@ -107,7 +107,7 @@ if (!solo) {
 }
 const sounds = gameSounds();
 const { tone } = sounds;
-const notices = receipts(avatar, names, solo, sounds.transaction);
+const notices = receipts(avatar, names, solo, sounds.transaction, (kind,rows)=>react(kind,rows));
 let busy = false,
   s,
   scale = 1;
@@ -283,7 +283,7 @@ await Promise.all([
   document.fonts.load("800 40px Mukta", "मुंबई"),
   document.fonts.load("800 40px Outfit", "Test"),
 ]);
-const { sync, interact, toss, walk, previewBoard } = await import("./scene");
+const { sync, interact, toss, walk, previewBoard, react, resetEmotes } = await import("./scene");
 const { portrait, characterButton, localCharacterButton, offlineLooks } = await import("./studio.js");
 const owned = (i) => tiles.map((_, n) => n).filter((n) => s.owners[n] === i);
 const cost = (n) => tiles[n].price / 2,
@@ -323,11 +323,13 @@ function start(
 ) {
   viewBoard({ size, edition });
   notices.reset();
+  resetEmotes();
   const looks = offlineLooks();
   s = {
     edition,
     size,
     roundLimit,
+    dragonPrice: 3 * (budgets.length ? Math.max(...budgets) : defaultBudget),
     players: names
       .slice(0, total)
       .map((_, i) => ({
@@ -417,6 +419,7 @@ function playerProfile(i) {
       <div>${icon(Wallet)}${bi("रोख रक्कम", "Cash balance")}<strong>${money(player.cash)}</strong></div>
       <div>${icon(ChartNoAxesCombined)}${bi("एकूण संपत्ती", "Net worth")}<strong>${money(net(i))}</strong></div>
     </div>
+    ${player.dragon ? '<div class="dragon-asset">🐉 ' + bi("ड्रॅगन · "+money(player.dragon),"Dragon · "+money(player.dragon)) + '</div>' : ""}
     ${wallet(player.cash)}
     ${perks.length ? `<section class="profile-perks">
       <h3>${icon(Ticket)}${bi("कूपन आणि पास", "Vouchers & passes")}</h3>
@@ -427,6 +430,11 @@ function playerProfile(i) {
 }
 
 async function localAction(action, assets) {
+  if (action === "buyDragon" || action === "sellDragon") {
+    const entry = dragonDeal(s,action,...names[s.turn]);
+    if (entry) { log(...entry); save(); }
+    return;
+  }
   if (action === "skipRoll") return play(true);
   if (action === "freeUpgrade" || action === "swap") {
     const entry = redeemPropertyVoucher(s, action, assets, names.map(pair => pair[1]));
@@ -458,6 +466,33 @@ async function localAction(action, assets) {
     }
   } else return localLoan(action, assets);
   save();
+}
+const dragonButton = document.createElement("button");
+dragonButton.id = "dragon";
+dragonButton.hidden = true;
+$("#board").append(dragonButton);
+function dragonControl(bankAction) {
+  const owner = dragonOwner(s), i = s.turn, p = s.players[i];
+  const price = dragonPrice(s);
+  const mine = owner === i;
+  dragonButton.hidden = false;
+  dragonButton.dataset.owner = owner;
+  dragonButton.setAttribute("aria-label", "Dragon · " + money(price));
+  dragonButton.innerHTML = '<span>' + (owner < 0 ? money(price) : "🐉 P" + (owner+1)) + '</span>';
+  dragonButton.onclick = e => {
+    e.stopPropagation();
+    if (busy || dialog.open) return;
+    const action = mine ? "sellDragon" : "buyDragon";
+    const allowed = bankAction && (mine || (owner < 0 && p.cash >= price));
+    const detail = owner >= 0
+      ? para("मालक · "+names[owner][0], "Flying with "+names[owner][1])
+      : para("एकच ड्रॅगन · "+money(price), "Free the dragon for "+money(price));
+    const hint = !bankAction ? para("तुमच्या चालीत फासे टाकण्यापूर्वी", "Buy or sell before rolling on your turn.")
+      : owner < 0 && p.cash < price ? para("आणखी "+money(price-p.cash)+" हवे", "You need "+money(price-p.cash)+" more.") : "";
+    modal("🐉 "+bi("ड्रॅगन","Dragon"), detail +
+      para("विक्री किंमत · "+money(price), "Sell for "+money(price)+" to return it to the cage.") + hint,
+      allowed ? [[mine ? bi("ड्रॅगन विका","Sell dragon") : bi("ड्रॅगन सोडवा","Buy dragon"),()=>bankAction(action)]] : []);
+  };
 }
 function render(
   bankAction = solo && !busy && !s.over ? localAction : null,
@@ -492,6 +527,7 @@ function render(
     ),
     s.loans,
   );
+  dragonControl(bankAction);
   $("#tools").lastChild.disabled = busy;
   const canSell = holdings(s, s.turn, s.players[s.turn].cash <= 0).length > 0;
   const canTrade = s.players.some(
@@ -552,7 +588,7 @@ function render(
           (s.players[i].out ? "बाद · Out" : money(s.players[i].cash)) +
           "<small>" +
           icon(Building2) +
-          owned(i).length +
+          owned(i).length + (s.players[i].dragon ? " 🐉" : "") +
           "</small></strong></button>",
       )
       .join("");
@@ -740,7 +776,7 @@ async function settleRent(i, o, n) {
       ? para("पूर्ण भाड्यानंतर शिल्लक " + money(remaining), "Balance at full rent " + money(remaining))
       : remaining < 0
       ? '<div class="rent-warning">' +
-        (owned(i).length
+        (hasAssets(s,i)
           ? para(
               "भाड्यानंतर " +
                 money(-remaining) +
@@ -972,6 +1008,7 @@ async function resolveLanding(resumingPurchase = false) {
               title,
               summary,
               [
+                ...(p.dragon ? [[bi("ड्रॅगन विका","Sell dragon"), () => resolve("sellDragon")]] : []),
                 ...(canBorrow ? [[borrow, () => resolve("mortgage")]] : []),
                 ...(enough ? [[sell, () => resolve("sell")]] : []),
                 ...(trade
@@ -983,7 +1020,9 @@ async function resolveLanding(resumingPurchase = false) {
             ),
           );
           if (action === "skip") break;
-          if (action === "offer") {
+          if (action === "sellDragon") {
+            await localAction(action);
+          } else if (action === "offer") {
             const deal = await offerDialog(
               s,
               names.map((pair) => pair[1]),
@@ -1062,12 +1101,13 @@ async function finishTurn(offerAtZero = false) {
     [m, e] = names[i];
   while (
     (p.cash < 0 || (offerAtZero && p.cash === 0 && i < s.humans)) &&
-    owned(i).length
+    hasAssets(s,i)
   ) {
     s.rescue = true;
     save();
     if (i >= s.humans) {
-      await localAction("cashOut", [owned(i)[0]]);
+      if (p.dragon) await localAction("sellDragon");
+      else await localAction("cashOut", [owned(i)[0]]);
       continue;
     }
     const action = await rescueDialog(s);
@@ -1082,7 +1122,7 @@ async function finishTurn(offerAtZero = false) {
     offerAtZero = false;
   }
   delete s.rescue;
-  if (p.cash <= 0 && !owned(i).length) {
+  if (p.cash <= 0 && !hasAssets(s,i)) {
     p.out = true;
     log(m + " बाद", e + " eliminated");
     if (i < s.humans)

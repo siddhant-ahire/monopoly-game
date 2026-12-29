@@ -33,7 +33,13 @@ export function figure({group,box,ball,cyl,ring}, root, team, seat, custom) {
     if (look.glasses) box(head,ink,.014,.016,.22,s*.164,0,.092);
   }
   if (look.glasses) box(head,ink,.05,.012,.014,0,.006,.219);
-  ring(head,ink,.04,.009,0,-.06,.195,Math.PI).rotation.z = Math.PI;
+  const mouth = ring(head,ink,.04,.009,0,-.06,.195,Math.PI);
+  mouth.rotation.z = Math.PI;
+  const tears = sides.map(s=>{
+    const drop = oval("#46cfff",s*.102,-.04,.222,.018,.034,.016);
+    drop.visible=false;
+    return drop;
+  });
   if (look.beard===1) for(const s of sides) oval(hair,s*.03,-.057,.204,.046,.018,.014).rotation.z=-s*.28;
   if (look.beard===2) ring(head,hair,.124,.043,0,-.017,.107,Math.PI).rotation.z=Math.PI;
   if (look.beard===3) oval(hair,0,-.14,.149,.046,.046,.035);
@@ -95,16 +101,19 @@ export function figure({group,box,ball,cyl,ring}, root, team, seat, custom) {
     const arm=group(body,sign*.165,.12,0), leg=group(body,sign*.074,-.087,0);
     arm.rotation.z=sign*.18;
     box(arm,look.outfit===0 && custom ? trim : jacket,.098,.148,.119,0,-.05,0,.044);
-    ball(arm,skin,.057,0,-.151,0);
+    const elbow=group(arm,0,-.105,0);
+    const forearm=box(elbow,skin,.078,.046,.082,0,-.023,0,.02);
+    const hand=group(elbow,0,-.046,0);
+    ball(hand,skin,.057,0,0,0);
     if(tint("polish")) for(const x of [-.022,0,.022])
-      ball(arm,tint("polish"),.009,x,-.168,.05);
+      ball(hand,tint("polish"),.009,x,-.017,.05);
     box(leg,pants,.118,.213,.13,0,-.083,0,.035);
     box(leg,tint("shoes"),.137,.096,.21,0,-.19,.033,.034);
     box(leg,trim,.139,.021,.213,0,-.228,.033,.01);
-    return {arm,leg,sign};
+    return {arm,leg,elbow,hand,forearm,sign};
   });
   root.traverse(o=>{o.castShadow=o.receiveShadow=false});
-  return {body,limbs,gait:look.gait,hatHeight:look.hat >= 2 && look.hat <= 4 ? .62 : .53};
+  return {body,head,mouth,tears,limbs,gait:look.gait,hatHeight:look.hat >= 2 && look.hat <= 4 ? .62 : .53};
 }
 
 export const pace = [1,.88,.68,1.04,1.06,1.18];

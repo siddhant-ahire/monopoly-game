@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import {
   boardFor,
-  defaultBudget,
+  defaultBudget, dragonDeal, hasAssets,
   rollDice,
   successor,
   bonusLog,
@@ -43,6 +43,7 @@ export function fresh(
     loans: Array(tiles.length).fill(0),
     turn: 0,
     humans: count,
+    dragonPrice: 3 * startingCash,
     round: 1,
     logs: [["खेळ सुरू झाला!", "Game started!", -1]],
     phase: "roll",
@@ -74,11 +75,11 @@ export function move(
     name = users[i],
     peer = users[owner];
   const allowed = {
-    roll: ["roll", "skipRoll", "mortgage", "repay", "offer", "cashOut", "freeUpgrade", "swap"],
+    roll: ["buyDragon", "sellDragon", "roll", "skipRoll", "mortgage", "repay", "offer", "cashOut", "freeUpgrade", "swap"],
     trade: ["accept", "reject", "cancel"],
-    rescue: ["cashOut", "keep", "mortgage", "offer"],
-    buy: ["buy", "skip", "sell", "mortgage"],
-    upgrade: ["upgrade", "skip", "offer", "sell", "mortgage"],
+    rescue: ["sellDragon", "cashOut", "keep", "mortgage", "offer"],
+    buy: ["sellDragon", "buy", "skip", "sell", "mortgage"],
+    upgrade: ["sellDragon", "upgrade", "skip", "offer", "sell", "mortgage"],
     rent: ["pay", "ask", "usePass", "useVoucher"],
     request: ["waive", "decline"],
     due: ["pay", "usePass", "useVoucher"],
@@ -103,12 +104,12 @@ export function move(
       (action === "roll" && tiles[p.pos].type === "jail");
     if (
       (p.cash < 0 || (p.cash === 0 && forcedCharge)) &&
-      g.owners.includes(i)
+      hasAssets(g,i)
     ) {
       g.phase = "rescue";
       return;
     }
-    if (p.cash <= 0 && !g.owners.includes(i)) {
+    if (p.cash <= 0 && !hasAssets(g,i)) {
       p.out = true;
       log(name + " बाद", name + " eliminated");
     }
@@ -136,6 +137,14 @@ export function move(
     delete g.motion;
     delete g.transfer;
   };
+  if (action === "buyDragon" || action === "sellDragon") {
+    const entry = dragonDeal(g, action, name, name);
+    if (!entry) return false;
+    commit();
+    log(...entry);
+    if (g.phase === "rescue") finish();
+    return true;
+  }
   if (action === "skipRoll") {
     const entry = spendSkipRoll(g, name, name);
     if (!entry) return false;

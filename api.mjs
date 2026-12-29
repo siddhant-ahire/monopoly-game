@@ -439,6 +439,7 @@ export async function api(req, res, next) {
         code = randomBytes(5).toString("hex").toUpperCase();
       } while (rooms.has(code));
       const game = fresh(1, size, roundLimit, budgets[0]);
+      game.dragonPrice = 3 * Math.max(...budgets);
       if (edition) game.edition = edition;
       if (session.character) game.players[0].character = session.character;
       rooms.set(code, {

@@ -95,6 +95,7 @@ try {
     if (!server.listening) await once(server, "listening");
     env.TEST_URL = "http://127.0.0.1:" + server.address().port;
     await run("Character studio and shared portraits", "character.test");
+    await run("Dragon and reactions", "dragon.test");
     await run("Offline characters and seat memory", "character-offline.test");
     await run("World boards and room sync", "world.test");
     await run("Login trailer · playback, seeking and close", "promo.test");
