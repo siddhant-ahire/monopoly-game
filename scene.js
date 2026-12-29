@@ -903,7 +903,11 @@ const lien = ink((a) => {
   a.fillStyle = "#172c50";
   a.fillRect(232, 280, 48, 95);
 });
-lien.depthTest = false;
+// In this orthographic view, moving along the camera axis preserves the
+// tile footprint. Lift overlays above the miniature, but let the depth
+// buffer keep the foreground characters in front during reactions.
+const markerLift = cam.position.clone().normalize().multiplyScalar(0.65);
+lien.depthWrite = false;
 // One transparent surface per upgraded tile. The fire grows inward so it
 // stays inside the deed, including when adjacent properties have different levels.
 const fireTime = { value: 0 };
@@ -914,7 +918,6 @@ const flameMaterials = [
 ].map(([rim, flame, core], index) => new T.ShaderMaterial({
   transparent: true,
   depthWrite: false,
-  depthTest: false,
   uniforms: {
     clock: fireTime,
     level: { value: index + 1 },
@@ -987,7 +990,7 @@ function addFlames(border, level) {
   );
   badge.quaternion.copy(cam.quaternion);
   badge.renderOrder = 4;
-  badge.material.depthTest = false;
+  badge.material.depthWrite = false;
   badge.castShadow = false;
   const ring = mesh(
     border,
@@ -1051,6 +1054,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
     g.clear();
     if (owner == null) return;
     const border = group(g, 0.405, 0, 0.3);
+    border.position.add(markerLift);
     const badge = mesh(
       border,
       (geos.badge ??= new T.PlaneGeometry(0.42, 0.44)),
@@ -1061,7 +1065,7 @@ export function sync(players, owners, levels, labels = [], loans = []) {
     );
     badge.quaternion.copy(cam.quaternion);
     badge.renderOrder = 5;
-    badge.material.depthTest = false;
+    badge.material.depthWrite = false;
     badge.castShadow = false;
     if (loans[i]) {
       const lock = mesh(border, geos.badge, lien, 0.33, 0.315, -0.276);

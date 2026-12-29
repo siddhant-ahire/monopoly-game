@@ -34,6 +34,33 @@ try {
   await p.getByText("Sell dragon",{exact:true}).click();
   await p.getByText("Buy",{exact:true}).click();
   assert.equal((await state()).players[0].dragon,undefined);
+  // The red player's face crosses the blue level-3 border during this pose.
+  const overlap=fresh(3,9,null,5000);
+  overlap.players[0].pos=2;
+  overlap.players[0].cash=16000;
+  overlap.owners[2]=1;
+  overlap.levels[2]=3;
+  await p.evaluate(g=>localStorage["mum-v1"]=JSON.stringify(g),overlap);
+  await p.reload();
+  await p.waitForSelector("#roll:enabled");
+  await p.click("#dragon");
+  await p.getByText("Buy dragon",{exact:true}).click();
+  await p.waitForSelector('.name-tag[data-reaction="dragon"]');
+  await p.waitForTimeout(850);
+  const frame=await p.locator("#board").screenshot({path:process.env.SHOTS+"/dragon-overlap.png"});
+  const bluePixels=await p.evaluate(async data=>{
+    const image=new Image();
+    image.src="data:image/png;base64,"+data;
+    await image.decode();
+    const ctx=document.createElement("canvas").getContext("2d");
+    const w=image.width,h=image.height;
+    ctx.drawImage(image,.632*w,.798*h,.021*w,.025*h,0,0,20,20);
+    const pixels=ctx.getImageData(0,0,20,20).data;
+    let blue=0;
+    for(let i=0;i<pixels.length;i+=4) if(pixels[i+2]>pixels[i]+60) blue++;
+    return blue;
+  },frame.toString("base64"));
+  assert(bluePixels<5,"Fire or owner badge covered the reacting player's face");
   const trade=fresh(3);
   trade.owners[1]=0;
   trade.players.forEach((player,i)=>player.pos=[5,11,25][i]);
